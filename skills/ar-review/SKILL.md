@@ -64,7 +64,7 @@ Record each decision in `$OUT/decisions.json`, keyed by area id:
 
 **Report only.** When the person asked for the report and no changes, skip the review: record every area `pending`, end with `show_artifact` on `$OUT/REPORT.md`, and say the cards are there for whenever they want fixes.
 
-**Delegated.** `review_artifacts` declines in a delegated run. Write `decisions.json` with every area `pending`, run `ar-fix`'s summary step, and end: the agent that started the task shows the same cards to its person and starts a fix task with the areas they approved, in the task metadata as `"agent_ready": {"approved": ["A1", "A3"]}`. A run started that way treats those areas as approved and asks nothing.
+**Delegated.** `review_artifacts` declines when no one can answer. Write `decisions.json` with every area `pending`, run `ar-fix`'s summary step, and end. Nothing is fixed without a person's answer to the review.
 
 ## Done when
 

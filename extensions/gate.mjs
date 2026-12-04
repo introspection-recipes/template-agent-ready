@@ -1,13 +1,13 @@
 // Refuses the tool calls lib/gate.mjs names, for every agent of this Recipe,
-// and reads the person's approvals for the lead: from the review step's
-// answers in the session's own record, and from `agent_ready.approved` in the task's
-// metadata, which a fix task started by another agent carries.
+// and reads the person's approvals for the lead from the review step's answers
+// in the session's own record. A person answering the review is the only way
+// an area is approved.
 //
 // The import is static: Recipes' loader points a static import of
 // `@introspection-ai/recipes` at the host's copy.
 import { getRecipeSessionContext } from "@introspection-ai/recipes/extensions";
 
-import { createGate, taskApproved } from "./lib/gate.mjs";
+import { createGate } from "./lib/gate.mjs";
 import { isLead } from "./lib/session.mjs";
 
 export default function gate(pi) {
@@ -18,7 +18,7 @@ export default function gate(pi) {
     // No Recipe session context: gate the session as a subagent's, so a
     // session the gate cannot place publishes nothing.
   }
-  const decide = createGate({ lead, taskApproved: lead ? taskApproved(process.env) : [] });
+  const decide = createGate({ lead });
 
   pi.on("tool_call", (event, ctx) => {
     if (lead) {

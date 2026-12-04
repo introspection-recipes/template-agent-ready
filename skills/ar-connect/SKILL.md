@@ -36,7 +36,7 @@ For **A GitHub repository**, each connection is its own call, with `wait: true`,
 `connected` is what the person did, not proof. Try the clone.
 
 - **It clones**: carry on.
-- **It does not**: this runtime may clone only the repositories its version was built with. Tell the person in two sentences: the repository is now connected to the project, and this agent needs it added to its repositories and deployed again before it can read it, which the Operator does when asked "add <owner/name> to agent-ready's repositories and deploy". Then stop, as below.
+- **It does not**: this runtime may clone only the repositories its version was built with. Tell the person in two sentences: the repository is now connected to the project, and this agent needs it added to its repositories and deployed again before it can read it, by adding `<owner/name>` under `runtime.github.repositories` in the Recipe's `.introspection/agent-ready.yaml` and merging that to its default branch, which builds a new version. Then stop, as below.
 
 On a host without `introspection_open`, give the same steps as the commands `introspection open --integrations github --wait` and `introspection open --repository --name <name> --wait` for the person to run, and wait for them to say they are done.
 
@@ -55,7 +55,7 @@ Write `$OUT/run.json`:
 { "repository": "owner/name", "commit": "<sha>", "checkout": "<absolute path>", "exclude": [], "mode": "interactive", "run_status": "in_progress" }
 ```
 
-`mode` is `interactive` when a person can answer in this session, and `delegated` when the task came from another agent or has no one to answer (the task's metadata says `"agent_ready": {"mode": "delegated"}`, or the first interactive tool call is declined). A delegated run never asks: where a step would ask, it records the question in `run.json` as `"pending"` and carries on with the default.
+`mode` is `interactive` when a person can answer in this session, and `delegated` when no one can answer (the first interactive tool call is declined). A delegated run never asks: where a step would ask, it records the question in `run.json` as `"pending"` and carries on with the default.
 
 ## 4. Learn how the repository checks itself
 
@@ -78,10 +78,6 @@ When `$OUT/run.json` already exists with `run_status` `complete`, this is the sa
 
 The person asks for this as "continue the agent-ready check", or simply runs the check again in the same repository.
 
-## 6. A fix task from an earlier scan
-
-When the task metadata names `"agent_ready": {"approved": [...]}` and `/workspace/files/` holds that scan's `findings.json` and `areas.json`, do not scan again: copy both into `$OUT`, check them with `ar-review`'s `cards.mjs`, write `decisions.json` with the named areas `approved` and the rest `not_reviewed`, and go straight to `ar-fix`, which re-reads each finding at the current commit before changing anything.
-
 ## Done when
 
-There is one checkout at a recorded commit, and `$OUT/run.json` and `$OUT/commands.json` exist. Or the person chose not now, or the repository is connected but not yet granted, and `summary.json` says so. Next is `ar-scan`, or `ar-fix` for a fix task from an earlier scan.
+There is one checkout at a recorded commit, and `$OUT/run.json` and `$OUT/commands.json` exist. Or the person chose not now, or the repository is connected but not yet granted, and `summary.json` says so. Next is `ar-scan`.
