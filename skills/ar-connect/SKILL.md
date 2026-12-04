@@ -11,8 +11,8 @@ Find the one repository to check, get a checkout of it at a known commit, and se
 
 In this order, and stop at the first that applies:
 
-1. **A path the person named.** The prompt names a local directory to check: use it if it is a Git checkout, and say so if it is not. This is how the check runs on the person's own machine: `introspection local --work-dir <this Recipe>` started in a folder beside their checkout, naming the checkout in the prompt. When the working directory is inside the checkout they named, the run was started inside it: ask as item 2 says.
-2. **A run started inside the checkout.** The working directory is inside a Git checkout (`git rev-parse --show-toplevel` succeeds) and it is not this Recipe's own directory: that is the code. The terminal shows only files under the working directory, and the results never go inside the checkout, so started this way the review cards and the report cannot be shown. Before scanning, say so in one sentence and ask with `ask_user_question`, header "Where", question "I can't show review cards from inside the checkout. How should I go on?": **Report only** ("I scan and write the report; you open it from the output folder") or **Stop** ("Start me again from a folder beside the checkout", with the command: `mkdir -p ../ar-check && cd ../ar-check && introspection local --work-dir <this Recipe> -- "Check <the checkout's path>"`). A person who already asked for a report only is not asked.
+1. **The repository you were started in.** The working directory is inside a Git checkout (`git rev-parse --show-toplevel` succeeds) and it is not this Recipe's own directory: that is the code. This is the usual local run, `introspection local --work-dir <this Recipe>` started from inside the person's repository, and the prompt need not name a path ("check this repository"). Ask nothing.
+2. **A path the person named.** The prompt names a local directory to check: use it if it is a Git checkout, and say so if it is not.
 3. **A checkout the task asked for.** One directory under `/workspace/repos/`: that is the code. More than one: ask which, with `ask_user_question`, one option per directory.
 4. **A repository this runtime is granted.** The session's repositories list the ones it may clone. One: clone it. Several: ask which, one option each, plus the person's own answer. Clone with `git clone https://github.com/<owner>/<name> /workspace/repos/<name>`; `git` authenticates with a short-lived token for a granted repository.
 
@@ -45,8 +45,7 @@ On a host without `introspection_open`, give the same steps as the commands `int
 ## 3. Set up the output
 
 - **On the platform**: `OUT=/workspace/outputs/agent-ready`. The platform keeps it as the task's output files.
-- **A local run started beside the checkout**: `OUT=<working directory>/outputs/agent-ready`, the same shape as on the platform, so the review can show the cards and the report. Give a card or the report to `review_artifacts` and `show_artifact` by its path under the working directory.
-- **A local run started inside the checkout**: `OUT=$HOME/.introspection/agent-ready/<name>/<UTC timestamp>`. Never inside the checkout.
+- **A local run**: `OUT=<checkout>/.agent-ready`, inside the repository being checked, so the review can show the cards and the report. Keep git from ever seeing it: add the line `/.agent-ready/` to `$(git -C <checkout> rev-parse --git-common-dir)/info/exclude` unless it is there, and say in one sentence that you did. That file is the checkout's own local ignore list and is never committed. Give a card or the report to `review_artifacts` and `show_artifact` by its path under `.agent-ready/`.
 
 Write `$OUT/run.json`:
 

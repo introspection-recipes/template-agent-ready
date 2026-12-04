@@ -53,16 +53,33 @@ Each card is an outcome the person approves: why it matters, where, what changes
 
 `extensions/gate.mjs` refuses the tool call, as well as the instructions forbidding it: only the lead commits, pushes or uses `gh`; a push names only `agent-ready/<area>` branches and runs, like `gh pr create`, only after the review approved that area; a command that changes a checkout runs only in a worktree under the output folder, never in the person's checkout; and merges, forced pushes, `git config`, `git stash` and every other `gh` write are refused. The gate reads `git` and `gh` by name, so a command hidden in a script is not seen: the access the session holds (the runtime's GitHub grant, or the person's own login) is the boundary that cannot be talked around. Turn on required-review branch protection.
 
-## Run the agent on your own machine
+## Run it on your own repository
 
-Start in a folder beside the checkout, name the checkout in the prompt, and point `--work-dir` at this Recipe:
+**1. Install the Introspection CLI and Pi** (once; needs Node.js 24 or later):
 
 ```bash
-mkdir -p ~/ar-check && cd ~/ar-check
-introspection local --work-dir ~/src/recipe-agent-ready -- "Check ~/src/your-repo for agent-readiness. Skip vendor/."
+npm install -g @introspection-ai/cli @earendil-works/pi-coding-agent
+pi auth login anthropic       # sign in with your Claude account, or add --api-key
 ```
 
-The results land in `outputs/agent-ready/` in that folder, never inside your checkout, so the terminal can show the review cards and the report. Started from inside the checkout instead, it can only write the report to `~/.introspection/agent-ready/<repo>/<timestamp>/`, and says so first. The model is your local Pi configuration's.
+The first run installs the Recipes extension Pi needs; nothing else is required.
+
+**2. Get this Recipe** (once), anywhere outside your repository:
+
+```bash
+git clone https://github.com/introspection-org/recipe-agent-ready ~/.introspection/recipes/agent-ready
+```
+
+Run `git -C ~/.introspection/recipes/agent-ready pull` to update it later.
+
+**3. Run it from inside the repository you want checked:**
+
+```bash
+cd ~/src/your-repo
+introspection local --work-dir ~/.introspection/recipes/agent-ready -- "Check this repository is agent-ready"
+```
+
+`--work-dir` only tells the CLI where the Recipe is; the agent checks the repository you are in. Ask for "a report only" to change nothing, or name paths to leave out ("skip vendor/"). The results go to `.agent-ready/` at the root of your repository, which the agent adds to `.git/info/exclude` so git never sees it; delete the folder when you are done. Pi also leaves a `.pi/` folder of its own session state in the directory it runs in; delete it too, or add it to your ignore list. Fixes are made in worktrees under that folder, on `agent-ready/<area>` branches, and nothing is pushed or opened for an area you did not approve.
 
 ## Deploy on the platform
 

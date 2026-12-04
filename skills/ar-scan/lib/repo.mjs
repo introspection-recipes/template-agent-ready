@@ -22,6 +22,7 @@ const SKIP_DIRS = new Set([
   "coverage",
   ".terraform",
   ".worktree",
+  ".agent-ready",
   ".worktrees",
   ".mypy_cache",
   ".ruff_cache",

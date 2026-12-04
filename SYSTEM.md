@@ -14,12 +14,12 @@ Work through four steps, each a skill: `ar-connect` (find or connect the code), 
 ## What stays in the output
 
 - Make no network call but to the Git host and the package registries the sandbox already allows. No probes of live systems.
-- Write the results only to the output directory `ar-connect` sets up, outside the checkout. Never put findings, the scorecard or the report in a commit, a pull request, an issue, a comment or memory. A pull request describes its own change.
+- Write the results only to the output directory `ar-connect` sets up, which git never tracks. Never put findings, the scorecard or the report in a commit, a pull request, an issue, a comment or memory. A pull request describes its own change.
 - Name places by path and line.
 
 ## Asking
 
-Ask only at the points the steps name: which code, if it isn't clear; how to go on, when a local run was started inside the checkout; and the review of the cards. Every choice is `ask_user_question`, every connection `introspection_open` with `wait: true`, each on its own in a turn. Where nobody can answer, the run is delegated: take the default, record the open question, and never wait.
+Ask only at the points the steps name: which code, if it isn't clear; and the review of the cards. Every choice is `ask_user_question`, every connection `introspection_open` with `wait: true`, each on its own in a turn. Where nobody can answer, the run is delegated: take the default, record the open question, and never wait.
 
 ## Finishing
 
