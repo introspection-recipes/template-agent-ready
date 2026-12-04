@@ -11,6 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { held } from "../ar-review/cards.mjs";
+
 const DECISIONS = ["approved", "changes_requested", "not_reviewed", "pending"];
 const OUTCOMES = ["pr_open", "not_needed", "verifier_failed", "blocked", "human_task", "waiting", null];
 
@@ -47,7 +49,10 @@ export function summarize(outDir) {
     mode: run.mode ?? null,
     run_status: run.run_status,
     scorecard: scan?.scorecard ?? null,
+    round: run.round ?? 1,
     counts,
+    // What a later round can still offer, by priority.
+    held: Object.fromEntries(Object.entries(held(outDir)).map(([priority, ids]) => [priority, ids.length])),
     areas: areas.map((a) => {
       const d = decisions[a.id] ?? {};
       const decision = d.decision ?? "pending";

@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Checks areas.json against findings.json and writes one review card per area,
-// at most eight, for review_artifacts.
+// at most eight a round, for review_artifacts. Round 1 offers P0 and P1
+// findings only; a finding offered in an earlier round (rounds/<n>/areas.json)
+// or resolved since is never offered again.
 //
-// Usage: cards.mjs <out-dir>     (reads <out-dir>/findings.json and areas.json,
-//                                 writes <out-dir>/cards/NN-<id>-<slug>.md)
+// Usage: cards.mjs <out-dir>          (reads findings.json, areas.json, run.json
+//                                      and rounds/; writes cards/NN-<id>-<slug>.md)
+//        cards.mjs <out-dir> --held   (prints what is held for a later round)
 
 import fs from "node:fs";
 import path from "node:path";
@@ -12,14 +15,16 @@ import { fileURLToPath } from "node:url";
 export const MAX_AREAS = 8;
 export const KINDS = ["pull_request", "human_task", "wait"];
 const BAND_ORDER = { high: 0, medium: 1, low: 2 };
-const AREA_ID = /^A[1-8]$/;
+export const PRIORITY = { high: "P0", medium: "P1", low: "P2" };
+const AREA_ID = /^A[1-9]\d*$/;
 const PLACES_SHOWN = 5;
 
 function text(errors, where, value) {
   if (typeof value !== "string" || !value.trim()) errors.push(`${where}: must be a non-empty string`);
 }
 
-export function validateAreas(areas, findings) {
+// `round` is run.json's; `earlier` is every area of the earlier rounds.
+export function validateAreas(areas, findings, { round = 1, earlier = [] } = {}) {
   const errors = [];
   if (!Array.isArray(areas)) return ["areas.json must be an array"];
   if (areas.length === 0) errors.push("areas.json: at least one area; with no finding to act on, write no areas and no cards");
@@ -27,13 +32,14 @@ export function validateAreas(areas, findings) {
 
   const byId = new Map(findings.map((f) => [f.id, f]));
   const claimed = new Map();
-  const ids = new Set();
+  const offered = new Map(earlier.flatMap((a) => a.findings.map((id) => [id, a.id])));
+  const ids = new Set(earlier.map((a) => a.id));
   let lastBand = -1;
 
   areas.forEach((a, i) => {
     const at = `areas[${i}]${a?.id ? ` (${a.id})` : ""}`;
-    if (!AREA_ID.test(a?.id ?? "")) errors.push(`${at}.id: A1 to A8`);
-    if (ids.has(a.id)) errors.push(`${at}.id: duplicate`);
+    if (!AREA_ID.test(a?.id ?? "")) errors.push(`${at}.id: A followed by a number`);
+    if (ids.has(a.id)) errors.push(`${at}.id: duplicate, or used in an earlier round; continue the numbering`);
     ids.add(a.id);
     for (const key of ["title", "why", "change", "keeps", "verify"]) text(errors, `${at}.${key}`, a[key]);
     if (!KINDS.includes(a.kind)) errors.push(`${at}.kind: one of ${KINDS.join(", ")}`);
@@ -50,6 +56,9 @@ export function validateAreas(areas, findings) {
         continue;
       }
       if (f.band === "info") errors.push(`${at}.findings: ${id} is already in place`);
+      if (f.resolved) errors.push(`${at}.findings: ${id} is resolved`);
+      if (offered.has(id)) errors.push(`${at}.findings: ${id} was offered in an earlier round, in ${offered.get(id)}`);
+      if (round === 1 && f.band === "low") errors.push(`${at}.findings: ${id} is P2; the first round offers P0 and P1 only`);
       if (claimed.has(id)) errors.push(`${at}.findings: ${id} is already in ${claimed.get(id)}`);
       claimed.set(id, a.id);
       best = Math.min(best, BAND_ORDER[f.band] ?? 9);
@@ -90,6 +99,7 @@ export function renderCard(area, findings) {
     "---",
     `area: ${area.id}`,
     `band: ${area.band}`,
+    `priority: ${PRIORITY[area.band]}`,
     `findings: [${area.findings.join(", ")}]`,
     `kind: ${area.kind}`,
     "---",
@@ -113,10 +123,39 @@ export function renderCard(area, findings) {
   ].join("\n");
 }
 
+function readJson(file, fallback) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : fallback;
+}
+
+// Every area of the rounds before this one, from rounds/<n>/areas.json.
+export function earlierAreas(outDir) {
+  const dir = path.join(outDir, "rounds");
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((name) => /^\d+$/.test(name))
+    .sort((a, b) => Number(a) - Number(b))
+    .flatMap((name) => readJson(path.join(dir, name, "areas.json"), []));
+}
+
+// The findings not yet offered on a card and not resolved, by priority: what a
+// later round can still offer.
+export function held(outDir) {
+  const findings = readJson(path.join(outDir, "findings.json"), []);
+  const offered = new Set([...earlierAreas(outDir), ...readJson(path.join(outDir, "areas.json"), [])].flatMap((a) => a.findings));
+  const out = { P0: [], P1: [], P2: [] };
+  for (const f of findings) {
+    if (f.band === "info" || f.resolved || offered.has(f.id)) continue;
+    out[PRIORITY[f.band]]?.push(f.id);
+  }
+  return out;
+}
+
 export function writeCards(outDir) {
-  const findings = JSON.parse(fs.readFileSync(path.join(outDir, "findings.json"), "utf8"));
-  const areas = JSON.parse(fs.readFileSync(path.join(outDir, "areas.json"), "utf8"));
-  const errors = validateAreas(areas, findings);
+  const findings = readJson(path.join(outDir, "findings.json"));
+  const areas = readJson(path.join(outDir, "areas.json"));
+  const round = readJson(path.join(outDir, "run.json"), {}).round ?? 1;
+  const errors = validateAreas(areas, findings, { round, earlier: earlierAreas(outDir) });
   if (errors.length) return { errors, cards: [] };
 
   const dir = path.join(outDir, "cards");
@@ -125,7 +164,7 @@ export function writeCards(outDir) {
   const cards = areas.map((area, i) => {
     const file = path.join(dir, `${String(i + 1).padStart(2, "0")}-${area.id.toLowerCase()}-${slug(area.title)}.md`);
     fs.writeFileSync(file, renderCard(area, findings));
-    return { path: file, label: `${area.id} · ${area.band}: ${area.title}` };
+    return { path: file, label: `${area.id} · ${PRIORITY[area.band]}: ${area.title}` };
   });
   fs.writeFileSync(path.join(dir, "index.json"), `${JSON.stringify(cards, null, 2)}\n`);
   return { errors: [], cards };
@@ -133,8 +172,12 @@ export function writeCards(outDir) {
 
 function main(argv) {
   if (!argv[0]) {
-    process.stderr.write("usage: cards.mjs <out-dir>\n");
+    process.stderr.write("usage: cards.mjs <out-dir> [--held]\n");
     return 2;
+  }
+  if (argv.includes("--held")) {
+    process.stdout.write(`${JSON.stringify(held(argv[0]))}\n`);
+    return 0;
   }
   const { errors, cards } = writeCards(argv[0]);
   for (const error of errors) process.stderr.write(`${error}\n`);

@@ -31,6 +31,8 @@ test("carries the scorecard, counts by band, and each area's decision and outcom
   const summary = summarize(dir);
   assert.deepEqual(summary.scorecard, scorecard);
   assert.deepEqual(summary.counts, { high: 0, medium: 1, low: 1, info: 1, unverified: 1 });
+  assert.equal(summary.round, 1);
+  assert.deepEqual(summary.held, { P0: 0, P1: 0, P2: 0 });
   assert.deepEqual(summary.areas, [
     {
       id: "A1",
