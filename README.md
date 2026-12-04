@@ -105,18 +105,11 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
 
 ### With the CLI
 
-1. Create your own copy of this template, in one of three ways:
+1. Create your own copy of this template:
 
    ```bash
-   # A GitHub repository of yours, cloned here
-   gh repo create your-org/agent-ready --template introspection-recipes/template-agent-ready --private --clone
-
-   # Or a repository the platform hosts on your data plane, seeded from the template; then clone it
-   introspection repositories add agent-ready --provider introspection \
-     --template https://github.com/introspection-recipes/template-agent-ready
-
-   # Or a local copy, which you push to either
    introspection init agent-ready --template template-agent-ready
+   cd agent-ready
    ```
 
    Keep the name `agent-ready`, so the manifest stays `.introspection/agent-ready.yaml`. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`.
@@ -135,6 +128,13 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
    ```
 
    `llm_mode: managed` runs the agents on Introspection's managed models, so no credential or endpoint is bound. To use your own key or keep model calls inside your boundary, see [Use your own model endpoint](#use-your-own-model-endpoint-llm_mode-byok).
+
+   Commit it, and push your copy to a repository the platform hosts on your data plane; run inside your copy, this pushes it and sets it as `origin`:
+
+   ```bash
+   git add -A && git commit -m "chore: grant the repositories to check"
+   introspection repositories add agent-ready --provider introspection
+   ```
 
 2. Turn on required-review branch protection on every branch the agent can push to.
 3. `introspection check`, then `introspection runtimes create` from your copy to create the runtime and its first version. Later versions build from each push to your default branch. Start a chat on the runtime: "Check my repository is agent-ready".
