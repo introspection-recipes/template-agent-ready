@@ -28,7 +28,7 @@ test("carries the scorecard, counts by band, and each area's decision and outcom
     "areas.json": [area({ findings: ["F-002", "F-001"] })],
     "decisions.json": {
       independent_review: true,
-      A1: { decision: "approved", outcome: "pr_open", pull_request: "https://github.com/acme/api/pull/7", verifier: "pass" },
+      A1: { decision: "approved", outcome: "pr_open", pull_request: "https://github.com/acme/api/pull/7", verifier: "pass", ci: "pass" },
     },
   });
   const summary = summarize(dir);
@@ -48,6 +48,9 @@ test("carries the scorecard, counts by band, and each area's decision and outcom
       outcome: "pr_open",
       pull_request: "https://github.com/acme/api/pull/7",
       verifier: "pass",
+      ci: "pass",
+      reason: null,
+      preexisting_failures: [],
     },
   ]);
   assert.ok(!JSON.stringify(summary).includes("Dockerfile"));
@@ -94,25 +97,117 @@ test("a pull request left a draft after two failed reviews, and one opened ready
     "areas.json": [area({ findings: ["F-001"] }), area({ id: "A2", findings: ["F-002"] })],
     "decisions.json": {
       independent_review: true,
-      A1: { decision: "approved", outcome: "pr_draft", pull_request: "https://github.com/acme/api/pull/8", verifier: "fail" },
-      A2: { decision: "approved", outcome: "pr_draft", pull_request: "https://github.com/acme/api/pull/9", verifier: "self_review" },
+      A1: {
+        decision: "approved",
+        outcome: "pr_draft",
+        pull_request: "https://github.com/acme/api/pull/8",
+        verifier: "fail",
+        ci: "pass",
+        reason: "review_failed",
+      },
+      A2: {
+        decision: "approved",
+        outcome: "pr_draft",
+        pull_request: "https://github.com/acme/api/pull/9",
+        verifier: "self_review",
+        ci: "none",
+        reason: "self_review",
+      },
     },
   });
   const [a1, a2] = summarize(dir).areas;
   assert.deepEqual([a1.outcome, a1.verifier, a1.pull_request], ["pr_draft", "fail", "https://github.com/acme/api/pull/8"]);
-  assert.deepEqual([a2.outcome, a2.verifier], ["pr_draft", "self_review"]);
+  assert.deepEqual([a1.ci, a1.reason], ["pass", "review_failed"]);
+  assert.deepEqual([a2.outcome, a2.verifier, a2.reason], ["pr_draft", "self_review", "self_review"]);
   const ready = outDir({
     "run.json": run,
     "findings.json": [finding()],
     "areas.json": [area()],
     "decisions.json": {
       independent_review: false,
-      A1: { decision: "approved", outcome: "pr_open", pull_request: "https://github.com/acme/api/pull/7", verifier: "skipped" },
+      A1: { decision: "approved", outcome: "pr_open", pull_request: "https://github.com/acme/api/pull/7", verifier: "skipped", ci: "not_awaited" },
     },
   });
   const summary = summarize(ready);
   assert.equal(summary.independent_review, false);
-  assert.deepEqual([summary.areas[0].outcome, summary.areas[0].verifier], ["pr_open", "skipped"]);
+  assert.deepEqual([summary.areas[0].outcome, summary.areas[0].verifier, summary.areas[0].ci], ["pr_open", "skipped", "not_awaited"]);
+});
+
+test("records the CI state on a draft's final commit, why a draft stayed one, and the checks failing on the base branch too", () => {
+  const dir = outDir({
+    "run.json": run,
+    "findings.json": [finding(), finding({ id: "F-002" }), finding({ id: "F-003" }), finding({ id: "F-004" })],
+    "areas.json": [
+      area({ findings: ["F-001"] }),
+      area({ id: "A2", findings: ["F-002"] }),
+      area({ id: "A3", findings: ["F-003"] }),
+      area({ id: "A4", findings: ["F-004"] }),
+    ],
+    "decisions.json": {
+      independent_review: true,
+      A1: {
+        decision: "approved",
+        outcome: "pr_open",
+        pull_request: "https://github.com/acme/api/pull/7",
+        verifier: "pass",
+        ci: "pass",
+        preexisting_failures: ["docs-links"],
+      },
+      A2: {
+        decision: "approved",
+        outcome: "pr_draft",
+        pull_request: "https://github.com/acme/api/pull/8",
+        verifier: "pass",
+        ci: "pending",
+        reason: "checks_pending",
+      },
+      A3: {
+        decision: "approved",
+        outcome: "pr_draft",
+        pull_request: "https://github.com/acme/api/pull/9",
+        verifier: "pass",
+        ci: "fail",
+        reason: "checks_failed",
+      },
+      A4: { decision: "approved", outcome: "blocked", ci: null, reason: "no pull request found for the branch after gh pr create" },
+    },
+  });
+  const [a1, a2, a3, a4] = summarize(dir).areas;
+  assert.deepEqual([a1.outcome, a1.ci, a1.reason, a1.preexisting_failures], ["pr_open", "pass", null, ["docs-links"]]);
+  assert.deepEqual([a2.outcome, a2.ci, a2.reason], ["pr_draft", "pending", "checks_pending"]);
+  assert.deepEqual([a3.outcome, a3.ci, a3.reason], ["pr_draft", "fail", "checks_failed"]);
+  // A blocked area's reason is in words, and stays in decisions.json.
+  assert.deepEqual([a4.outcome, a4.ci, a4.reason, a4.preexisting_failures], ["blocked", null, null, []]);
+  const none = outDir({
+    "run.json": run,
+    "findings.json": [finding()],
+    "areas.json": [area()],
+    "decisions.json": {
+      independent_review: true,
+      A1: { decision: "approved", outcome: "pr_open", pull_request: "https://github.com/acme/api/pull/7", verifier: "pass", ci: "none" },
+    },
+  });
+  assert.equal(summarize(none).areas[0].ci, "none");
+});
+
+test("refuses a pull request marked ready after a review without green CI, and an unknown CI state or draft reason", () => {
+  const decide = (a1) =>
+    outDir({
+      "run.json": run,
+      "findings.json": [finding()],
+      "areas.json": [area()],
+      "decisions.json": { independent_review: true, A1: { decision: "approved", ...a1 } },
+    });
+  for (const ci of ["fail", "pending", null]) {
+    assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "pass", ci })), /marked ready/, String(ci));
+  }
+  assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "pass", ci: "green" })), /ci: green/);
+  assert.throws(() => summarize(decide({ outcome: "pr_draft", verifier: "pass", ci: "pending", reason: "slow" })), /reason: slow/);
+  assert.throws(() => summarize(decide({ outcome: "pr_draft", verifier: "pass", ci: "pass", reason: "checks_failed" })), /checks_failed needs ci fail/);
+  assert.throws(() => summarize(decide({ outcome: "pr_draft", verifier: "pass", ci: "fail", reason: "checks_pending" })), /checks_pending needs ci pending/);
+  assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "pass", ci: "pass", preexisting_failures: "lint" })), /preexisting_failures/);
+  const draft = summarize(decide({ outcome: "pr_draft", verifier: "fail", ci: "pass", reason: "review_failed" })).areas[0];
+  assert.deepEqual([draft.verifier, draft.ci, draft.reason], ["fail", "pass", "review_failed"]);
 });
 
 test("summarizes a run that stopped before its scan, and a complete run needs its findings", () => {

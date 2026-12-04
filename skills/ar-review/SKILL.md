@@ -65,7 +65,7 @@ Record each decision in `$OUT/decisions.json`, keyed by area id:
 **The independent review.** When the person has answered the cards and approved at least one area of kind `pull_request`, ask one more question, `ask_user_question` on its own in a turn, with `header` "Review" and the question "Would you like a different model to review the pull requests before they're marked ready?". Two options:
 
 - `label` "Yes, review first", `description` "GPT-6.2 Astra reviews each draft and fixes are made before it's marked ready."
-- `label` "No, open them ready", `description` "Each pull request opens ready for review, for teams whose own review tools pick it up once it's ready."
+- `label` "No, I have my own review process", `description` "Open them ready; your existing reviewers, including any AI review agents, take it from there."
 
 Record the answer at the top of `decisions.json` as `"independent_review": true` or `false`. An answer in the person's own words decides it the same way; when it is unclear, take `true`. With no approved `pull_request` area, do not ask, and leave it out.
 

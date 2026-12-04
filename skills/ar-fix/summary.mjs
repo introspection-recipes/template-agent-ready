@@ -18,6 +18,35 @@ const OUTCOMES = ["pr_open", "pr_draft", "not_needed", "verifier_failed", "block
 // The review of a pull request: the verifier's verdict, the lead's own when it
 // had no subagent tool, or none because the person chose to open it ready.
 const VERIFIERS = ["pass", "fail", "self_review", "skipped", null];
+// The pull request's checks on its final commit: awaited on a draft before it
+// is marked ready, or not awaited because the person chose to open it ready.
+const CI = ["pass", "fail", "pending", "none", "not_awaited", null];
+// Why a pull request was left a draft. CI's reasons go with the CI state that
+// gives them.
+const DRAFT_REASONS = { checks_failed: "fail", checks_pending: "pending", review_failed: null, self_review: null };
+
+// A pull request's CI state, a draft's reason and the checks accepted as
+// failing on the base branch too, from its decision.
+function checksOf(id, d, outcome, verifier) {
+  const ci = d.ci ?? null;
+  if (!CI.includes(ci)) throw new Error(`decisions.${id}.ci: ${ci}`);
+  // Marked ready after a review only with CI green on its final commit.
+  if (outcome === "pr_open" && verifier !== "skipped" && verifier !== null && !["pass", "none"].includes(ci)) {
+    throw new Error(`decisions.${id}.ci: ${ci}, but the pull request was marked ready`);
+  }
+  // A blocked area says why in words, and that stays in decisions.json.
+  const reason = outcome === "pr_draft" ? (d.reason ?? null) : null;
+  if (reason !== null) {
+    if (!Object.hasOwn(DRAFT_REASONS, reason)) throw new Error(`decisions.${id}.reason: ${reason}`);
+    const needs = DRAFT_REASONS[reason];
+    if (needs !== null && ci !== needs) throw new Error(`decisions.${id}.reason: ${reason} needs ci ${needs}, not ${ci}`);
+  }
+  const preexisting = d.preexisting_failures ?? [];
+  if (!Array.isArray(preexisting) || !preexisting.every((name) => typeof name === "string")) {
+    throw new Error(`decisions.${id}.preexisting_failures: ${JSON.stringify(preexisting)}`);
+  }
+  return { ci, reason, preexisting_failures: preexisting };
+}
 
 function read(outDir, name, fallback) {
   const file = path.join(outDir, name);
@@ -69,6 +98,7 @@ export function summarize(outDir) {
       if (!OUTCOMES.includes(outcome)) throw new Error(`decisions.${a.id}.outcome: ${outcome}`);
       const verifier = d.verifier ?? null;
       if (!VERIFIERS.includes(verifier)) throw new Error(`decisions.${a.id}.verifier: ${verifier}`);
+      const checks = checksOf(a.id, d, outcome, verifier);
       const band = a.findings.map((id) => bandOf.get(id)).sort((x, y) => (order[x] ?? 9) - (order[y] ?? 9))[0];
       return {
         id: a.id,
@@ -80,6 +110,7 @@ export function summarize(outDir) {
         outcome,
         pull_request: d.pull_request ?? null,
         verifier,
+        ...checks,
       };
     }),
   };
