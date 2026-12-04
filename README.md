@@ -85,7 +85,17 @@ introspection local --work-dir ~/.introspection/recipes/agent-ready -- "Check th
 
 ## Deploy on the platform
 
-1. Deploy your own copy of this Recipe and grant the repositories to check in `.introspection/agent-ready.yaml`:
+1. Create your own copy from this template, and push it to a repository of yours:
+
+   ```bash
+   introspection init agent-ready --template template-agent-ready
+   ```
+
+   Push it to GitHub, or to a repository the platform hosts (`introspection repositories add <slug> --provider hosted`), which needs no GitHub integration.
+
+   Keep the name `agent-ready`, so the manifest stays `.introspection/agent-ready.yaml`. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`. GitHub's **Use this template** works too.
+
+   In `.introspection/agent-ready.yaml`, grant the repositories to check:
 
    ```yaml
    runtime:
@@ -98,14 +108,23 @@ introspection local --work-dir ~/.introspection/recipes/agent-ready -- "Check th
          pull_requests: write # leave out with contents: read
    ```
 
-   To keep model calls inside your own boundary, set `llm_mode: byok`, bind an `llm` endpoint, and set `ai.model` in `agents/*.yaml` to match its provider.
+   `llm_mode: managed` runs the agents on Introspection's managed models, so no credential or endpoint is bound. To use your own key or keep model calls inside your boundary, see [Use your own model endpoint](#use-your-own-model-endpoint-llm_mode-byok).
 
 2. Turn on required-review branch protection on every branch the agent can push to.
-3. `introspection check`, then merge to build a version, and start a chat on the runtime: "Check my repository is agent-ready".
+3. `introspection check`, then `introspection runtimes create` from your copy to create the runtime and its first version. Later versions build from each push to your default branch. Start a chat on the runtime: "Check my repository is agent-ready".
 
-## Run it from another agent
+## Use your own model endpoint (`llm_mode: byok`)
 
-A task with `"agent_ready": {"mode": "delegated"}` in its metadata asks nothing: it scans, writes the cards, and ends with every area `pending`. The calling agent shows the cards to its person and starts a second task with `"agent_ready": {"approved": ["A1", "A3"]}` to fix those. `summary.json` (the scorecard, counts by band, and each area's decision, outcome and pull request) is what the caller reads.
+Optional. With `llm_mode: managed`, the agent's model calls, and so the source it reads, go through Introspection's model gateway. To send them only to an endpoint you choose, set `llm_mode: byok` in your copy's manifest and bind the endpoint:
+
+```bash
+introspection bindings credentials create --name ANTHROPIC_API_KEY --from-env ANTHROPIC_API_KEY -r agent-ready
+introspection bindings endpoints create --kind llm --name anthropic \
+  --endpoint-url https://<model endpoint inside your boundary> \
+  --header 'x-api-key=${ANTHROPIC_API_KEY}' -r agent-ready
+```
+
+Set `ai.model` in `agents/*.yaml` to match the endpoint's provider. The mode is fixed when a version is built, so a change applies from the next version built from your default branch.
 
 ## Package
 

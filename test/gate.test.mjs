@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { areaOfCard, createGate, reviewsFromText, taskApproved } from "../extensions/lib/gate.mjs";
+import { areaOfCard, createGate, reviewsFromText } from "../extensions/lib/gate.mjs";
 
 const OUT = "/home/u/ar-check/outputs/agent-ready";
 const HOME_OUT = "/home/u/src/app/.agent-ready";
@@ -251,23 +251,6 @@ test("a command handed to a shell or a wrapper is still read", () => {
   }
   assert.match(bash(gate, `bash -c "gh pr merge 3"`), /Nothing is merged/);
   assert.match(bash(gate, `sh -c 'git reset --hard'`), /never in the person's checkout/);
-});
-
-test("a fix task's approvals come from its own metadata", () => {
-  const env = { INTROSPECTION_TASK_METADATA_JSON: '{"agent_ready":{"mode":"delegated","approved":["A1","A3"]},"caller":{"x":1}}' };
-  assert.deepEqual(taskApproved(env), ["A1", "A3"]);
-  assert.deepEqual(taskApproved({}), []);
-  assert.deepEqual(taskApproved({ INTROSPECTION_TASK_METADATA_JSON: "not json" }), []);
-  assert.deepEqual(taskApproved({ INTROSPECTION_TASK_METADATA_JSON: '{"agent_ready":{"approved":"A1"}}' }), []);
-  assert.deepEqual(taskApproved({ INTROSPECTION_TASK_METADATA_JSON: '{"agent_ready":{"mode":"delegated"}}' }), []);
-
-  const gate = createGate({ lead: true, taskApproved: taskApproved(env) });
-  assert.equal(bash(gate, "git push -u origin agent-ready/a3"), null);
-  assert.equal(bash(gate, "gh pr create --head agent-ready/a3 --title x"), null);
-  assert.match(bash(gate, "git push -u origin agent-ready/a2"), /Area A2 has no recorded approval/);
-  assert.match(bash(gate, "gh pr merge 3"), /Nothing is merged/);
-  assert.match(bash(gate, "git push origin main"), /A push names only/);
-  assert.match(bash(createGate({ lead: false, taskApproved: ["A3"] }), "git push -u origin agent-ready/a3"), /Only the lead pushes/);
 });
 
 const ANSWER = [

@@ -101,17 +101,6 @@ export function reviewsFromText(text) {
   return reviews;
 }
 
-// The area ids in the task metadata's `agent_ready.approved`, or none. The platform
-// gives a task's metadata to its sandbox as INTROSPECTION_TASK_METADATA_JSON.
-export function taskApproved(env) {
-  try {
-    const approved = JSON.parse(env?.INTROSPECTION_TASK_METADATA_JSON || "{}")?.agent_ready?.approved;
-    return Array.isArray(approved) ? approved.filter((area) => typeof area === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
 function areaOfBranch(name) {
   const m = /^agent-ready\/([a-z]\d+)[\w.-]*$/i.exec(name);
   return m ? m[1].toLowerCase() : null;
@@ -283,16 +272,11 @@ function isOwnBranch(name) {
   return /^agent-ready\//.test(name ?? "");
 }
 
-export function createGate({ lead, taskApproved = [] } = {}) {
+export function createGate({ lead } = {}) {
   const approved = new Set();
-  // Areas the task itself names as approved: `agent_ready.approved` in its metadata,
-  // which whoever started the task set, outside this session.
-  const fromTask = new Set(taskApproved.map((a) => String(a).toLowerCase()));
 
   function notApproved(area) {
-    return approved.has(area) || fromTask.has(area)
-      ? null
-      : `Area ${area.toUpperCase()} has no recorded approval from the review, so nothing is published for it.`;
+    return approved.has(area) ? null : `Area ${area.toUpperCase()} has no recorded approval from the review, so nothing is published for it.`;
   }
 
   function checkPush(rest) {
