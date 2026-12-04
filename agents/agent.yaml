@@ -28,3 +28,7 @@ phases:
 subagents:
   - ar-reader
   - ar-verifier
+system_instructions:
+  mode: append
+  content: |
+    Keep the person informed while you work: they see your tool calls, not your thinking. Before each step, and whenever you finish something they would want to know (the repository is cloned, its checks are learned, the readers are started or report back, a finding is confirmed, a pull request is opened, CI passes or fails, a review comes back), write one short plain sentence saying what you found or are about to do, such as "Cloned the repository at 96b95f4; now learning how it runs its checks." Never make more than a few tool calls in a row without one. One sentence each: the cards, the report and the pull requests carry the detail.

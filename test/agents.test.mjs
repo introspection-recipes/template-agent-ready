@@ -25,3 +25,23 @@ test("no subagent can write or edit a file: each one reports to the lead", () =>
 test("the verifier reads and runs the repository's checks", () => {
   assert.deepEqual(tools("ar-verifier.yaml").sort(), ["bash", "find", "grep", "ls", "read"]);
 });
+
+test("the verifier works in its own worktree, sizes its review to the change, and reports progress without findings", () => {
+  const text = fs.readFileSync(path.join(AGENTS, "ar-verifier.yaml"), "utf8");
+  // Its own worktree only, never the lead's.
+  assert.match(text, /Run everything in your own worktree/);
+  assert.match(text, /never in the lead's worktree/);
+  // Every problem has a severity, and only a blocking one fails the review.
+  assert.match(text, /"severity": "blocking" \| "minor"/);
+  assert.match(text, /The verdict is `fail` only when a blocking problem stands/);
+  // The second review is the last, and reviews only the diff since the first.
+  assert.match(text, /A second review is the last, and is scoped/);
+  assert.match(text, /git diff <reviewed>\.\.<commit>/);
+  // Progress as statuses, blocked only to the lead, never a finding in a message.
+  assert.match(text, /deliver: "status"/);
+  assert.match(text, /deliver: "blocked"` to `root`/);
+  assert.match(text, /Never send `steer` or `followUp`/);
+  // Another model family, at medium thinking for every review.
+  assert.match(text, /model: openai\/gpt-6\.2-astra/);
+  assert.match(text, /thinking_level: medium/);
+});

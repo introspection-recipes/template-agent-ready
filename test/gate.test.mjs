@@ -196,6 +196,36 @@ test("gh reads, and writes nothing but an approved pull request", () => {
   assert.equal(bash(gate, "gh pr -R o/r list && gh repo view --json defaultBranchRef && gh search prs pq"), null);
 });
 
+test("the lead reads a draft's checks and their logs, and changes no run", () => {
+  const gate = lead([card("a1")]);
+  for (const command of [
+    "gh pr view agent-ready/a1 --json url,isDraft,headRefOid",
+    "gh pr checks agent-ready/a1 --watch --fail-fast",
+    // The bounded poll for checks to register: --watch exits at once while there are none.
+    `end=$((SECONDS + 180))
+while :; do
+  out=$(gh pr checks agent-ready/a1 2>&1)
+  case $out in *"no checks reported"*) ;; *) break ;; esac
+  [ "$SECONDS" -ge "$end" ] && break
+  sleep 20
+done
+printf '%s\n' "$out"`,
+    "gh pr checks agent-ready/a1 --required",
+    "gh pr checks agent-ready/a1 --json name,state,link",
+    "gh run view 123 --log-failed",
+    "gh run list --branch main --workflow ci.yml --limit 5 --json conclusion,headSha",
+  ]) {
+    assert.equal(bash(gate, command), null, command);
+  }
+  for (const command of ["gh run rerun 123 --failed", "gh run cancel 123", "gh run delete 123"]) {
+    assert.match(bash(gate, command), /is refused: this Recipe opens pull requests/, command);
+  }
+  const helper = createGate({ lead: false });
+  for (const command of ["gh pr checks agent-ready/a1 --watch --fail-fast", "gh run view 123 --log-failed"]) {
+    assert.match(bash(helper, command), /Only the lead uses gh/, command);
+  }
+});
+
 test("a checkout is changed only in a worktree under the output folder", () => {
   const gate = lead([card("a1")]);
   for (const command of [
