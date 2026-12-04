@@ -25,7 +25,7 @@ make check     # introspection check: validates the Recipe package
 
 - **The scripts have no runtime dependencies.** Node.js built-ins only: the Recipe installs with `--prod` and runs wherever the customer's code is.
 - **A rule never copies file text into its output.** It returns places (path and line) and its own `detail` words. It never reads a file `isSecretFile` matches; it may list one by path.
-- **Every rule has a test** in `test/rules.test.mjs` against a fixture that fails it and one that passes it. A false positive costs more than a miss: a person stops trusting the card. Before changing a rule, run `make scan` on two or three real repositories and read every result that changed.
+- **Every rule has a test** in `test/scan.test.mjs` against a fixture that fails it and one that passes it. A false positive costs more than a miss: a person stops trusting the card. Before changing a rule, run `make scan` on two or three real repositories and read every result that changed.
 - **A new rule** goes in its category's file, gets a section in `skills/ar-standards/SKILL.md` saying why it matters to an agent and what the fix is, and is never `high` severity unless a single result means a security or correctness failure.
 - **Skill text is instructions to a model.** Write it in plain imperative sentences, name files and commands exactly, and keep the reasons. When you change a contract (`findings.json`, `areas.json`, `decisions.json`, `summary.json`), change its validator and its tests in the same commit.
 - **The gate is a security boundary.** A change to `extensions/lib/gate.mjs` adds a test in `test/gate.test.mjs` for both the call it now allows and one it still refuses.
