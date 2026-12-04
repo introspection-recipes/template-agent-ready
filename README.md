@@ -111,10 +111,10 @@ First register each repository you want checked with the project, through your G
 introspection repositories add your-org/your-repo
 ```
 
-1. Create your own GitHub repository from this template, cloned here:
+1. Create your own copy of this template, a local git repository:
 
    ```bash
-   gh repo create your-org/agent-ready --template introspection-recipes/template-agent-ready --private --clone
+   introspection init agent-ready --template template-agent-ready
    cd agent-ready
    ```
 
@@ -135,10 +135,12 @@ introspection repositories add your-org/your-repo
 
    `llm_mode: managed` runs the agents on Introspection's managed models, so no credential or endpoint is bound. To use your own key or keep model calls inside your boundary, see [Use your own model endpoint](#use-your-own-model-endpoint-llm_mode-byok).
 
-   Commit it and push:
+   Commit it, and push it to an empty repository you create on GitHub (no README):
 
    ```bash
-   git commit -am "chore: grant the repositories to check" && git push
+   git add -A && git commit -m "chore: grant the repositories to check"
+   git remote add origin git@github.com:your-org/agent-ready.git
+   git push -u origin main
    ```
 
    The GitHub App must reach your new repository too: with access to selected repositories only, add it there.
