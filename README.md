@@ -105,6 +105,12 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
 
 ### With the CLI
 
+First register each repository you want checked with the project, through your GitHub connection. These are the repositories you grant below:
+
+```bash
+introspection repositories add your-org/your-repo
+```
+
 1. Create your own copy of this template:
 
    ```bash
@@ -134,12 +140,6 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
    ```bash
    git add -A && git commit -m "chore: grant the repositories to check"
    introspection repositories add agent-ready --provider introspection
-   ```
-
-   Register each repository you granted with the project, through your GitHub connection:
-
-   ```bash
-   introspection repositories add your-org/your-repo
    ```
 
 2. Turn on required-review branch protection on every branch the agent can push to.
