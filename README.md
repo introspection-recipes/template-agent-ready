@@ -32,16 +32,24 @@ flowchart TD
     mode -- no --> review{{"REVIEW<br/>The person decides each card:<br/>approve, comment, or request changes"}}
     review -- not approved --> skip(["No change for that area"])
     review -- "approved: a person's task" --> steps(["The steps are written.<br/>Nothing is changed"])
-    review -- "approved: a change" --> fix["FIX<br/>The lead changes it in its own worktree<br/>and re-runs the rules"]
-    fix --> verify[["VERIFIER<br/>tries to break the change<br/>reports, never commits"]]
-    verify -- "fails, at most twice" --> fix
-    verify -- "still fails" --> failed(["Recorded with its evidence.<br/>Nothing is opened"])
-    verify -- passes --> gate{"GATE<br/>Is this area approved?"}
-    gate -- yes --> pr(["Pull request opened on agent-ready/area.<br/>A person merges"])
+    review -- "approved: a change" --> choice{{"Would you like a different model to review<br/>the pull requests before they're marked ready?"}}
+    choice --> fix["FIX<br/>The lead changes it in its own worktree,<br/>runs the checks and re-runs the rules"]
+    fix --> gate{"GATE<br/>Is this area approved?"}
     gate -- no --> refused(["Refused"])
+    gate -- "yes, and the person answered<br/>No, open them ready" --> ready(["Pull request opened ready on agent-ready/area.<br/>A person merges"])
+    gate -- "yes, and the person answered<br/>Yes, review first" --> draft(["Draft pull request opened on agent-ready/area"])
+    draft --> verify[["VERIFIER, a different model<br/>tries to break the draft<br/>reports, never commits"]]
+    verify -- "fails, at most twice" --> refix["The lead checks each problem and fixes<br/>the confirmed ones with new commits"]
+    refix --> verify
+    verify -- passes --> marked(["Marked ready for review.<br/>A person merges"])
+    verify -- "still fails" --> kept(["Left a draft,<br/>with the problems still open"])
 ```
 
 Each card is an outcome the person approves: why it matters, where, what changes, what keeps working, what they would still do (a repository setting, rotating a leaked secret), and how it is checked.
+
+When the person approves at least one change, the agent asks once whether a different model should review each pull request before it is marked ready. **Yes, review first** opens each one as a draft; the verifier, on GPT-6.2 Astra, reviews it and replies with the problems it finds, changing nothing; the lead checks each problem the verifier reports against the code, fixes the confirmed ones with new commits, and has it reviewed again, at most twice; and only a draft that passes is marked ready. One that still fails stays a draft, recorded `pr_draft` with the problems. **No, open them ready** opens each pull request ready for review once the repository's own checks pass, for teams whose own review tools pick a pull request up when it is ready; no verifier runs.
+
+The verifier is a different model family from the lead on purpose, so its review does not share the author's blind spots.
 
 A round offers at most eight cards, labelled by priority: P0 (high), P1 (medium), P2 (low). The first round offers P0 and P1 only, and says how many findings it is holding back. Run the check again in the same repository for the next round: it re-checks the held findings at the new commit, drops the ones fixed since, and offers the next eight without scanning again.
 
@@ -49,11 +57,11 @@ A round offers at most eight cards, labelled by priority: P0 (high), P1 (medium)
 
 | Agent | Model | Reads the code | Changes a checkout | Writes to the Git host |
 | --- | --- | --- | --- | --- |
-| Lead | Claude Opus 5.5 | Yes | In its own worktree, under the output folder's `worktrees/` | Pull requests, for approved areas only |
+| Lead | Claude Opus 5.5 | Yes | In its own worktree, under the output folder's `worktrees/` | Pull requests, as drafts or ready, for approved areas only, and marking its own drafts ready |
 | Reader | Claude Sonnet 5.5 | Yes | No: it has no shell and no write tool | No |
-| Verifier | Claude Sonnet 5.5 | Yes | Checks a commit out in its own worktree; never commits | No |
+| Verifier | GPT-6.2 Astra, a different model family on purpose | Yes | Checks a commit out in its own worktree to run the checks; edits no file and never commits | No: it reads the draft with git, and replies to the lead |
 
-`extensions/gate.mjs` refuses the tool call, as well as the instructions forbidding it: only the lead commits, pushes or uses `gh`; a push names only `agent-ready/<area>` branches and runs, like `gh pr create`, only after the review approved that area; a command that changes a checkout runs only in a worktree under the output folder, never in the person's checkout; and merges, forced pushes, `git config`, `git stash` and every other `gh` write are refused. The gate reads `git` and `gh` by name, so a command hidden in a script is not seen: the access the session holds (the runtime's GitHub grant, or the person's own login) is the boundary that cannot be talked around. Turn on required-review branch protection.
+`extensions/gate.mjs` refuses the tool call, as well as the instructions forbidding it: only the lead commits, pushes or uses `gh`, and no subagent writes or edits a file (the verifier replies with its verdict, and the lead writes it to `verification/`); a push names only `agent-ready/<area>` branches and runs, like `gh pr create --head agent-ready/<area>` (with `--draft` or without) and `gh pr ready agent-ready/<area>`, only after the review approved that area; `gh pr ready` takes only that branch name, and a number, a URL, no argument (the current branch) and `--undo` are refused; a command that changes a checkout runs only in a worktree under the output folder, never in the person's checkout; and merges, forced pushes, `git config`, `git stash` and every other `gh` write are refused. The gate reads `git` and `gh` by name, so a command hidden in a script is not seen: the access the session holds (the runtime's GitHub grant, or the person's own login) is the boundary that cannot be talked around. Turn on required-review branch protection.
 
 ## Run it on your own repository
 
@@ -82,7 +90,7 @@ A round offers at most eight cards, labelled by priority: P0 (high), P1 (medium)
    introspection local --work-dir ~/src/agent-ready -- "Check this repository is agent-ready"
    ```
 
-   `--work-dir` only tells the CLI where the Recipe is; the agent checks the repository you are in. Ask for "a report only" to change nothing, or name paths to leave out ("skip vendor/"). The results go to `.agent-ready/` at the root of your repository, which the agent adds to `.git/info/exclude` so git never sees it; delete the folder when you are done. Pi also leaves a `.pi/` folder of its own session state in the directory it runs in; delete it too, or add it to your ignore list. Fixes are made in worktrees under that folder, on `agent-ready/<area>` branches, and nothing is pushed or opened for an area you did not approve.
+   `--work-dir` only tells the CLI where the Recipe is; the agent checks the repository you are in. Ask for "a report only" to change nothing, or name paths to leave out ("skip vendor/"). The results go to `.agent-ready/` at the root of your repository, which the agent adds to `.git/info/exclude` so git never sees it; delete the folder when you are done. Pi also leaves a `.pi/` folder of its own session state in the directory it runs in; delete it too, or add it to your ignore list. Fixes are made in worktrees under that folder, on `agent-ready/<area>` branches, and nothing is pushed or opened for an area you did not approve. The verifier asks for `openai/gpt-6.2-astra`: if your Pi cannot reach it, answer **No, open them ready** when asked about an independent review, or set the verifier's `ai.model` in your copy to a model it can reach, ideally of a different family from the lead's.
 
 ## Deploy on the platform
 
@@ -142,7 +150,7 @@ introspection bindings endpoints create --kind llm --name anthropic \
   --header 'x-api-key=${ANTHROPIC_API_KEY}' -r agent-ready
 ```
 
-Set `ai.model` in `agents/*.yaml` to match the endpoint's provider. The mode is fixed when a version is built, so a change applies from the next version built from your default branch.
+Set `ai.model` in `agents/*.yaml` to match the endpoint's provider. The verifier (`agents/ar-verifier.yaml`) runs on `openai/gpt-6.2-astra`, a different model family from the lead on purpose, so its review does not share the author's blind spots. Set it to a model your endpoint serves, of another family where it serves one, or answer **No, open them ready** when the agent asks about an independent review. The mode is fixed when a version is built, so a change applies from the next version built from your default branch.
 
 ## Package
 
@@ -151,11 +159,11 @@ Set `ai.model` in `agents/*.yaml` to match the endpoint's provider. The mode is 
 | `SYSTEM.md` | Trust, scope and the order of the steps |
 | `agents/agent.yaml` | The lead, with `ask_user_question`, `introspection_open`, `review_artifacts`, `show_artifact` and two subagents |
 | `agents/ar-reader.yaml` | Reads one area and replies with notes; it cannot change anything |
-| `agents/ar-verifier.yaml` | Checks a change it did not write, in its own worktree, and tries to show it is wrong |
+| `agents/ar-verifier.yaml` | Reviews a draft pull request it did not write, on a different model family, in its own worktree, and tries to show it is wrong |
 | `skills/ar-connect` | Find or connect the code; set up the output; record the repository's own commands |
 | `skills/ar-scan` | `scan.mjs` and its rules, `validate.mjs` (the findings contract), and how readers split the work |
-| `skills/ar-review` | Grouping into at most eight areas a round, and `cards.mjs` |
-| `skills/ar-fix` | Fix, verify, pull request, and `summary.mjs` |
+| `skills/ar-review` | Grouping into at most eight areas a round, `cards.mjs`, and the question on an independent review |
+| `skills/ar-fix` | Fix, pull request, independent review, and `summary.mjs` |
 | `skills/ar-standards` | Every rule: why it matters, the band, and the fix |
 | `extensions/` | The gate, and the continuation that keeps the lead going until `summary.json` is written |
 
@@ -175,6 +183,7 @@ make check     # introspection check
 
 - The rules read configuration by pattern and indentation. They miss a setting spread across included files or generated at build time, and can mistake an example or vendored copy for the repository's own; the readers and the lead confirm each result before it becomes a finding.
 - Only GitHub Actions is checked in depth; other CI systems are noticed, not audited.
+- A passing verifier shows the change passes the repository's checks and the verifier's attempts to break it. With **No, open them ready**, no verifier runs: the pull request has passed only the lead's own checks until your review tools read it.
 - The defaults are opinionated: open version floors over carets, numeric base tags, a Makefile as the entry point. A repository that decided otherwise, and wrote down why, gets a `warn` the person can decline.
 
 ## Credits
