@@ -20,7 +20,7 @@ skills:
   - ar-scan
   - ar-review
   - ar-fix
-  - agent-ready-standards
+  - ref-ar-standards
 subagents:
   - ar-reader
   - ar-verifier

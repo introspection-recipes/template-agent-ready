@@ -11,7 +11,7 @@ tools:
   - ls
   - write
 skills:
-  - agent-ready-standards
+  - ref-ar-standards
 system_instructions:
   mode: append
   content: |
