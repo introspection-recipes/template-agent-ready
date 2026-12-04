@@ -42,7 +42,7 @@ node "<this skill's directory>/summary.mjs" "$OUT"
 
 It writes `$OUT/summary.json` from the validated files: the scorecard, the counts by band, and each area's title, band, decision, outcome and pull request. Another agent reads this file. Never write it by hand.
 
-**Interactive**: end with `show_artifact` on `$OUT/REPORT.md`, and a reply of a few lines: the scorecard in a sentence, each pull request with its area's title, and what is left for the person.
+**Interactive**: end with `show_artifact` on `$OUT/REPORT.md`, and a reply of a few lines: the scorecard in a sentence, each pull request with its area's title, what is left for the person, and, from `summary.json`'s `held`, how many findings wait for a next round and that running the check again in this repository offers them.
 
 ## Done when
 

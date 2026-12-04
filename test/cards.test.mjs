@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { MAX_AREAS, validateAreas, writeCards } from "../skills/ar-review/cards.mjs";
+import { MAX_AREAS, held, validateAreas, writeCards } from "../skills/ar-review/cards.mjs";
 import { areaOfCard } from "../extensions/lib/gate.mjs";
 import { area, finding } from "./helpers.mjs";
 
@@ -19,7 +19,7 @@ test("writes one card per area with the outcome, the places and what approval do
   const { errors, cards } = writeCards(dir);
   assert.deepEqual(errors, []);
   assert.equal(cards.length, 1);
-  assert.match(cards[0].label, /^A1 · medium: Images pick up OS fixes/);
+  assert.match(cards[0].label, /^A1 · P1: Images pick up OS fixes/);
   const card = fs.readFileSync(cards[0].path, "utf8");
   assert.match(card, /^# Images pick up OS fixes on their own$/m);
   assert.match(card, /`Dockerfile:1`/);
@@ -56,4 +56,36 @@ test("writes no cards when the areas do not validate", () => {
   assert.ok(errors.length > 0);
   assert.equal(cards.length, 0);
   assert.ok(!fs.existsSync(path.join(dir, "cards")));
+});
+
+test("the first round offers P0 and P1 only; a later round may offer P2", () => {
+  const p2 = finding({ band: "low" });
+  assert.ok(validateAreas([area()], [p2]).some((e) => e.includes("P2; the first round offers P0 and P1 only")));
+  assert.deepEqual(validateAreas([area({ id: "A9" })], [p2], { round: 2, earlier: [area({ findings: ["F-007"] })] }), []);
+});
+
+test("a later round never offers a finding again, or one resolved since, and continues the numbering", () => {
+  const findings = [finding(), finding({ id: "F-002" }), finding({ id: "F-003", resolved: true })];
+  const earlier = [area({ id: "A1", findings: ["F-001"] })];
+  const errors = validateAreas([area({ id: "A1", findings: ["F-001", "F-003"] })], findings, { round: 2, earlier });
+  assert.ok(errors.some((e) => e.includes("F-001 was offered in an earlier round, in A1")));
+  assert.ok(errors.some((e) => e.includes("F-003 is resolved")));
+  assert.ok(errors.some((e) => e.includes("continue the numbering")));
+  assert.deepEqual(validateAreas([area({ id: "A2", findings: ["F-002"] })], findings, { round: 2, earlier }), []);
+});
+
+test("held lists what a later round can still offer, by priority", () => {
+  const dir = outDir(
+    [
+      finding(),
+      finding({ id: "F-002", band: "high", category: "ci", rules: ["ci.script-injection"] }),
+      finding({ id: "F-003", band: "low" }),
+      finding({ id: "F-004", band: "low", resolved: true }),
+      finding({ id: "F-005", band: "info", target: { kind: "wait", summary: "Keep it" } }),
+    ],
+    [area({ findings: ["F-002"] })],
+  );
+  fs.mkdirSync(path.join(dir, "rounds", "1"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "rounds", "1", "areas.json"), JSON.stringify([area({ id: "A1", findings: ["F-001"] })]));
+  assert.deepEqual(held(dir), { P0: [], P1: [], P2: ["F-003"] });
 });

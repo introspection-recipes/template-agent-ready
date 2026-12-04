@@ -43,6 +43,8 @@ flowchart TD
 
 Each card is an outcome the person approves: why it matters, where, what changes, what keeps working, what they would still do (a repository setting, rotating a leaked secret), and how it is checked.
 
+A round offers at most eight cards, labelled by priority: P0 (high), P1 (medium), P2 (low). The first round offers P0 and P1 only, and says how many findings it is holding back. Run the check again in the same repository for the next round: it re-checks the held findings at the new commit, drops the ones fixed since, and offers the next eight without scanning again.
+
 ## Who can do what
 
 | Agent | Model | Reads the code | Changes a checkout | Writes to the Git host |
@@ -115,7 +117,7 @@ A task with `"agent_ready": {"mode": "delegated"}` in its metadata asks nothing:
 | `agents/ar-verifier.yaml` | Checks a change it did not write, in its own worktree, and tries to show it is wrong |
 | `skills/ar-connect` | Find or connect the code; set up the output; record the repository's own commands |
 | `skills/ar-scan` | `scan.mjs` and its rules, `validate.mjs` (the findings contract), and how readers split the work |
-| `skills/ar-review` | Grouping into at most eight areas, and `cards.mjs` |
+| `skills/ar-review` | Grouping into at most eight areas a round, and `cards.mjs` |
 | `skills/ar-fix` | Fix, verify, pull request, and `summary.mjs` |
 | `skills/ar-standards` | Every rule: why it matters, the band, and the fix |
 | `extensions/` | The gate, and the continuation that keeps the lead going until `summary.json` is written |
