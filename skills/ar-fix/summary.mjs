@@ -14,7 +14,10 @@ import { fileURLToPath } from "node:url";
 import { held } from "../ar-review/cards.mjs";
 
 const DECISIONS = ["approved", "changes_requested", "not_reviewed", "pending"];
-const OUTCOMES = ["pr_open", "not_needed", "verifier_failed", "blocked", "human_task", "waiting", null];
+const OUTCOMES = ["pr_open", "pr_draft", "not_needed", "verifier_failed", "blocked", "human_task", "waiting", null];
+// The review of a pull request: the verifier's verdict, the lead's own when it
+// had no subagent tool, or none because the person chose to open it ready.
+const VERIFIERS = ["pass", "fail", "self_review", "skipped", null];
 
 function read(outDir, name, fallback) {
   const file = path.join(outDir, name);
@@ -32,6 +35,10 @@ export function summarize(outDir) {
   const scan = read(outDir, "scan.json", null);
   const areas = read(outDir, "areas.json", []);
   const decisions = read(outDir, "decisions.json", {});
+  // The person's answer to "review each pull request with a different model
+  // first?", asked once after the review approved a pull request area.
+  const review = decisions.independent_review ?? null;
+  if (![true, false, null].includes(review)) throw new Error(`decisions.independent_review: ${review}`);
 
   const counts = { high: 0, medium: 0, low: 0, info: 0, unverified: 0 };
   for (const f of findings) {
@@ -51,6 +58,7 @@ export function summarize(outDir) {
     scorecard: scan?.scorecard ?? null,
     round: run.round ?? 1,
     counts,
+    independent_review: review,
     // What a later round can still offer, by priority.
     held: Object.fromEntries(Object.entries(held(outDir)).map(([priority, ids]) => [priority, ids.length])),
     areas: areas.map((a) => {
@@ -59,6 +67,8 @@ export function summarize(outDir) {
       if (!DECISIONS.includes(decision)) throw new Error(`decisions.${a.id}.decision: ${decision}`);
       const outcome = d.outcome ?? null;
       if (!OUTCOMES.includes(outcome)) throw new Error(`decisions.${a.id}.outcome: ${outcome}`);
+      const verifier = d.verifier ?? null;
+      if (!VERIFIERS.includes(verifier)) throw new Error(`decisions.${a.id}.verifier: ${verifier}`);
       const band = a.findings.map((id) => bandOf.get(id)).sort((x, y) => (order[x] ?? 9) - (order[y] ?? 9))[0];
       return {
         id: a.id,
@@ -69,7 +79,7 @@ export function summarize(outDir) {
         decision,
         outcome,
         pull_request: d.pull_request ?? null,
-        verifier: d.verifier ?? null,
+        verifier,
       };
     }),
   };
