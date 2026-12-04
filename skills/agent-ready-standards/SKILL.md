@@ -1,5 +1,5 @@
 ---
-name: ar-standards
+name: agent-ready-standards
 description: Reference for the agent-ready steps - what each scanner rule checks, why it matters when coding agents work in the repository, how a finding is banded, and the target and shape of each fix (Dependabot, version floors, Dockerfiles, hooks, lint and format, GitHub Actions, Helm, local mode, Makefile, README and AGENTS.md). Read it when classifying, banding or choosing a fix.
 ---
 

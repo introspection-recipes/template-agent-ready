@@ -5,7 +5,7 @@ description: "Second step of an agent-ready check: run the rule scanner over the
 
 # Agent-ready: scan
 
-The scan changes nothing in the repository. It reads, observes what the unchanged repository does, and writes only to `$OUT`. It never tests a fix or a proposed configuration: that waits for the review. Read `ar-standards` first: it holds the rules, the bands and the targets this step uses.
+The scan changes nothing in the repository. It reads, observes what the unchanged repository does, and writes only to `$OUT`. It never tests a fix or a proposed configuration: that waits for the review. Read `agent-ready-standards` first: it holds the rules, the bands and the targets this step uses.
 
 ## 1. Run the rules
 
@@ -38,7 +38,7 @@ For each finding, from the scan, the readers' notes and your own reading:
 
 - **category**, from the rule's, and **rules**: the rule ids it rests on; empty only for a finding a reader made that no rule covers.
 - **why**: what goes wrong for a person or an agent without it, in one sentence, in the repository's terms.
-- **band**, by `ar-standards`. **verdict** `confirmed` when you or a reader read it at the pinned commit or a command showed it; `unverified` with a `check` that settles it otherwise.
+- **band**, by `agent-ready-standards`. **verdict** `confirmed` when you or a reader read it at the pinned commit or a command showed it; `unverified` with a `check` that settles it otherwise.
 - **evidence**: `scan` when a rule result alone shows it, `read` when reading did, `local_run` when a command did.
 - **target**: the kind of change (`add_config`, `change_config`, `add_command`, `document`, `upgrade`, `human_task`, `wait`) in one sentence.
 - Practices already in place that the person would want to keep are `info` findings, with target `wait`.

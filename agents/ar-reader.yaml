@@ -9,7 +9,7 @@ tools:
   - find
   - ls
 skills:
-  - ar-standards
+  - agent-ready-standards
 system_instructions:
   mode: append
   content: |

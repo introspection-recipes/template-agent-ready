@@ -17,7 +17,7 @@ An agent does its best work in a repository where one command sets it up, runs i
 | `local` | Backing services started with one command (compose with healthchecks, a devcontainer, or testcontainers), an `.env.example`, and no committed `.env` |
 | `make`, `docs` | A Makefile with `help` as the default goal and targets for setup, run, test, lint, format and build; a README that runs the app end to end; an `AGENTS.md`; docs that name only commands that exist; a contribution guide, CODEOWNERS and a LICENSE |
 
-[`skills/ar-standards/SKILL.md`](skills/ar-standards/SKILL.md) says why each one matters to an agent and what the fix looks like.
+[`skills/agent-ready-standards/SKILL.md`](skills/agent-ready-standards/SKILL.md) says why each one matters to an agent and what the fix looks like.
 
 ## What the person sees
 
@@ -117,7 +117,7 @@ A task with `"agent_ready": {"mode": "delegated"}` in its metadata asks nothing:
 | `skills/ar-scan` | `scan.mjs` and its rules, `validate.mjs` (the findings contract), and how readers split the work |
 | `skills/ar-review` | Grouping into at most eight areas, and `cards.mjs` |
 | `skills/ar-fix` | Fix, verify, pull request, and `summary.mjs` |
-| `skills/ar-standards` | Every rule: why it matters, the band, and the fix |
+| `skills/agent-ready-standards` | Every rule: why it matters, the band, and the fix |
 | `extensions/` | The gate, and the continuation that keeps the lead going until `summary.json` is written |
 
 ## Develop
