@@ -53,17 +53,6 @@ Each card is an outcome the person approves: why it matters, where, what changes
 
 `extensions/gate.mjs` refuses the tool call, as well as the instructions forbidding it: only the lead commits, pushes or uses `gh`; a push names only `agent-ready/<area>` branches and runs, like `gh pr create`, only after the review approved that area; a command that changes a checkout runs only in a worktree under the output folder, never in the person's checkout; and merges, forced pushes, `git config`, `git stash` and every other `gh` write are refused. The gate reads `git` and `gh` by name, so a command hidden in a script is not seen: the access the session holds (the runtime's GitHub grant, or the person's own login) is the boundary that cannot be talked around. Turn on required-review branch protection.
 
-## Run the scanner alone
-
-The rules are plain Node.js with no dependencies, so they run anywhere:
-
-```bash
-node skills/ar-scan/scan.mjs ~/src/your-repo --out /tmp/agent-ready
-open /tmp/agent-ready/SCORECARD.md
-```
-
-`scan.json` holds each rule's status, severity and the places it points to by path and line; it never copies a line of the repository or opens a file that usually holds secrets.
-
 ## Run the agent on your own machine
 
 Start in a folder beside the checkout, name the checkout in the prompt, and point `--work-dir` at this Recipe:
