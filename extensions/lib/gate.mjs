@@ -2,7 +2,8 @@
 // say, so they do not rest on the instructions alone:
 //
 //   1. Only the lead commits, pushes or writes to the Git host, and what it
-//      writes there is a pull request it opens: nothing else.
+//      writes there is a pull request it opens, as a draft or not, and marking
+//      that draft ready: nothing else.
 //   2. Nothing is pushed or opened for an area the person has not approved.
 //      A report-only run has no approvals, so it publishes nothing.
 //   3. A checkout is changed only in a worktree under the output folder's
@@ -22,7 +23,6 @@
 // command does not set itself is no path: each bash call is a new shell.
 const OUT_DIR = String.raw`(?:^|/)(?:outputs/agent-ready|\.agent-ready)`;
 const WORKTREE = new RegExp(`${OUT_DIR}/worktrees/`);
-const VERIFICATION = new RegExp(`${OUT_DIR}/verification/`);
 
 const TREE_CHANGING = new Set([
   "add",
@@ -420,8 +420,17 @@ export function createGate({ lead } = {}) {
       if (!area) return "Name the branch with --head agent-ready/<area id>, so its approval can be checked.";
       return notApproved(area);
     }
-    if (group === "pr") return `gh pr ${action} is refused: this Recipe opens pull requests and changes none, its own included.`;
-    return `gh ${[group, action].filter(Boolean).join(" ")} is refused: this Recipe opens pull requests and writes nothing else to the Git host.`;
+    if (group === "pr" && action === "ready") {
+      // Marks a draft this run opened ready for review, named by its branch so
+      // its approval can be checked: never by number or URL, never undone.
+      const args = rest.slice(i + 1);
+      const area = args.length === 1 ? areaOfBranch(args[0]) : null;
+      if (!area) return "Name the branch: gh pr ready agent-ready/<area id>, with nothing else, so its approval can be checked.";
+      return notApproved(area);
+    }
+    if (group === "pr")
+      return `gh pr ${action} is refused: this Recipe opens pull requests (gh pr create --head agent-ready/<area id>, --draft or not) and marks its drafts ready (gh pr ready agent-ready/<area id>), and changes nothing else.`;
+    return `gh ${[group, action].filter(Boolean).join(" ")} is refused: this Recipe opens pull requests and marks its drafts ready, and writes nothing else to the Git host.`;
   }
 
   function checkBash(raw, cwd) {
@@ -469,11 +478,10 @@ export function createGate({ lead } = {}) {
     // Returns why a call is refused, or null to let it run.
     check(toolName, input, cwd = "") {
       if (toolName === "bash") return checkBash(String(input?.command ?? ""), cwd);
+      // A subagent has no write or edit tool, and reports what it found to the
+      // lead; this holds it should one be given either.
       if (!lead && (toolName === "write" || toolName === "edit")) {
-        const file = join(cwd, String(input?.path ?? input?.file_path ?? ""));
-        if (!under(VERIFICATION, file) && !under(WORKTREE, file)) {
-          return "A subagent's write and edit tools reach only the output folder's verification/ and worktrees/ directories.";
-        }
+        return "A subagent changes no file, its own worktree included. Put what you found, with path:line and the fix you suggest, in your reply to the lead.";
       }
       return null;
     },
