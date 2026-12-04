@@ -28,7 +28,7 @@ Give each area to its own `ar-reader` subagent, all at once, with: the checkout 
 
 A reader writes one block per observation, most important first: the place with its line, what holds there, which rule it confirms, contradicts or adds to, and READ (it read the files) or INFERRED.
 
-**Area 5 is yours, only while the readers work, and it stops when they finish.** Run only `cheap` commands from `commands.json` whose tools are `installed`, at most once each: `make help` or `make -n <target>`, and the test, lint and format-check commands. Never install a tool or a dependency, build an image, start a stack, or search outside the checkout; a command that fails for want of something missing is itself evidence, and a command that fails twice is dropped. Record each command, its exit status and how long it took in `$OUT/notes/local-run.md`: this is evidence `local_run`, and the strongest there is for "the documented commands work".
+**Area 5 is yours, only while the readers work, and it stops when they finish.** Run only `cheap` commands from `commands.json` whose tools are `installed`, at most once each: `make help` or `make -n <target>`, and the test, lint and format-check commands. Never install a tool or a dependency, build an image, start a stack, or search outside the checkout (its `.agent-ready/` folder is yours, not the repository's); a command that fails for want of something missing is itself evidence, and a command that fails twice is dropped. Record each command, its exit status and how long it took in `$OUT/notes/local-run.md`: this is evidence `local_run`, and the strongest there is for "the documented commands work".
 
 ## 3. Merge into findings
 

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { areaOfCard, createGate, reviewsFromText, taskApproved } from "../extensions/lib/gate.mjs";
 
 const OUT = "/home/u/ar-check/outputs/agent-ready";
-const HOME_OUT = "/home/u/.introspection/agent-ready/app/20261204T060537Z";
+const HOME_OUT = "/home/u/src/app/.agent-ready";
 const CHECKOUT = "/home/u/src/app";
 const WT = `${OUT}/worktrees/a1`;
 

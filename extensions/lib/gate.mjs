@@ -16,11 +16,11 @@
 //
 // Pure: no Pi imports, so it is tested directly.
 
-// Where ar-connect puts the output folder: `outputs/agent-ready/` on the platform and
-// beside a local checkout, `~/.introspection/agent-ready/<name>/<time>/` for a
-// local run started inside one. A variable the command does not set itself is
-// no path: each bash call is a new shell.
-const OUT_DIR = String.raw`(?:^|/)(?:outputs/agent-ready|\.introspection/agent-ready/[^/]+/[^/]+)`;
+// Where ar-connect puts the output folder: `outputs/agent-ready/` on the platform
+// and beside a checkout, `.agent-ready/` inside the checkout for a local run
+// started there (git ignores it through .git/info/exclude). A variable the
+// command does not set itself is no path: each bash call is a new shell.
+const OUT_DIR = String.raw`(?:^|/)(?:outputs/agent-ready|\.agent-ready)`;
 const WORKTREE = new RegExp(`${OUT_DIR}/worktrees/`);
 const VERIFICATION = new RegExp(`${OUT_DIR}/verification/`);
 
