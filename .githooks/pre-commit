@@ -3,6 +3,6 @@ set -eu
 
 pnpm --silent lint
 pnpm --silent format:check
-pnpm --silent test
+node --test --test-reporter=dot test/*.test.mjs
 if command -v gitleaks >/dev/null 2>&1; then gitleaks git --staged --no-banner; fi
 npx -y -p @introspection-ai/cli introspection check
