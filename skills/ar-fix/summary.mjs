@@ -4,8 +4,9 @@
 // decision and outcome. Titles only: no places, no evidence.
 //
 // Usage: summary.mjs <out-dir>   (reads run.json; findings.json, required
-//                                 for a complete run; scan.json, areas.json
-//                                 and decisions.json when present)
+//                                 for a complete run; scan.json, areas.json,
+//                                 decisions.json and verification/ when
+//                                 present)
 
 import fs from "node:fs";
 import path from "node:path";
@@ -57,6 +58,40 @@ function read(outDir, name, fallback) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
+// How bad a problem the verifier returns is. Only a blocking one fails a
+// review; minor ones are listed for the person.
+const SEVERITIES = ["blocking", "minor"];
+
+// The last review of an area, from the verifier's replies the lead wrote:
+// verification/<id>.json for the first, <id>.2.json for the second and last.
+// Counts only: the places and problems stay in the verification files.
+function reviewsOf(outDir, id, verifier) {
+  const name = (n) => path.join("verification", n);
+  const [first, second] = [`${id}.json`, `${id}.2.json`].map((n) => fs.existsSync(path.join(outDir, name(n))));
+  if (second && !first) throw new Error(`${name(`${id}.2.json`)}: a second review without a first`);
+  if (!first) return { reviews: 0, problems: null };
+  const file = name(second ? `${id}.2.json` : `${id}.json`);
+  const reply = read(outDir, file);
+  if (!["pass", "fail"].includes(reply.verdict)) throw new Error(`${file}.verdict: ${reply.verdict}`);
+  if (!Array.isArray(reply.problems)) throw new Error(`${file}.problems: ${JSON.stringify(reply.problems)}`);
+  const problems = { blocking: 0, minor: 0 };
+  reply.problems.forEach((p, i) => {
+    const fields = ["place", "problem", "fix"];
+    if (p === null || typeof p !== "object" || !fields.every((f) => typeof p[f] === "string")) {
+      throw new Error(`${file}.problems[${i}]: needs place, problem and fix`);
+    }
+    if (!SEVERITIES.includes(p.severity)) throw new Error(`${file}.problems[${i}].severity: ${p.severity}`);
+    problems[p.severity] += 1;
+  });
+  // Fail only when a blocking problem stands: minor ones alone are a pass.
+  const verdict = problems.blocking > 0 ? "fail" : "pass";
+  if (reply.verdict !== verdict) throw new Error(`${file}.verdict: ${reply.verdict}, with ${problems.blocking} blocking problems`);
+  if (["pass", "fail"].includes(verifier) && verifier !== verdict) {
+    throw new Error(`decisions.${id}.verifier: ${verifier}, but the last review in ${file} is ${verdict}`);
+  }
+  return { reviews: second ? 2 : 1, problems };
+}
+
 export function summarize(outDir) {
   const run = read(outDir, "run.json");
   // A run that stopped before its scan has no findings to read.
@@ -99,6 +134,7 @@ export function summarize(outDir) {
       const verifier = d.verifier ?? null;
       if (!VERIFIERS.includes(verifier)) throw new Error(`decisions.${a.id}.verifier: ${verifier}`);
       const checks = checksOf(a.id, d, outcome, verifier);
+      const review = reviewsOf(outDir, a.id, verifier);
       const band = a.findings.map((id) => bandOf.get(id)).sort((x, y) => (order[x] ?? 9) - (order[y] ?? 9))[0];
       return {
         id: a.id,
@@ -110,6 +146,7 @@ export function summarize(outDir) {
         outcome,
         pull_request: d.pull_request ?? null,
         verifier,
+        ...review,
         ...checks,
       };
     }),

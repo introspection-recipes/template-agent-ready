@@ -8,7 +8,10 @@ import { area, finding } from "./helpers.mjs";
 
 function outDir(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ar-summary-"));
-  for (const [name, value] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
+  for (const [name, value] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
+  }
   return dir;
 }
 
@@ -48,6 +51,8 @@ test("carries the scorecard, counts by band, and each area's decision and outcom
       outcome: "pr_open",
       pull_request: "https://github.com/acme/api/pull/7",
       verifier: "pass",
+      reviews: 0,
+      problems: null,
       ci: "pass",
       reason: null,
       preexisting_failures: [],
@@ -208,6 +213,73 @@ test("refuses a pull request marked ready after a review without green CI, and a
   assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "pass", ci: "pass", preexisting_failures: "lint" })), /preexisting_failures/);
   const draft = summarize(decide({ outcome: "pr_draft", verifier: "fail", ci: "pass", reason: "review_failed" })).areas[0];
   assert.deepEqual([draft.verifier, draft.ci, draft.reason], ["fail", "pass", "review_failed"]);
+});
+
+// A verifier's reply, as the lead writes it to verification/.
+const problem = (severity, over = {}) => ({ place: "src/x.ts:4", problem: "Still classical", fix: "Use the switch", severity, ...over });
+const reply = (verdict, problems) => ({
+  area: "A1",
+  commit: "b".repeat(40),
+  verdict,
+  checks: [{ command: "npm test", passed: true, log: "verify-a1.logs/test.log" }],
+  problems,
+});
+
+test("counts the blocking and minor problems the last review left, and how many reviews ran", () => {
+  const decide = (a1, files) =>
+    outDir({
+      "run.json": run,
+      "findings.json": [finding()],
+      "areas.json": [area()],
+      "decisions.json": { independent_review: true, A1: { decision: "approved", ...a1 } },
+      ...files,
+    });
+  const none = summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "not_awaited" }, {})).areas[0];
+  assert.deepEqual([none.reviews, none.problems], [0, null]);
+  // Minor problems alone are a pass, and start no second review.
+  const minor = summarize(
+    decide(
+      { outcome: "pr_open", pull_request: "https://github.com/acme/api/pull/7", verifier: "pass", ci: "pass" },
+      { "verification/A1.json": reply("pass", [problem("minor")]) },
+    ),
+  ).areas[0];
+  assert.deepEqual([minor.reviews, minor.problems], [1, { blocking: 0, minor: 1 }]);
+  // The second review is the last, and its verdict is the area's.
+  const second = summarize(
+    decide(
+      { outcome: "pr_draft", pull_request: "https://github.com/acme/api/pull/7", verifier: "fail", ci: "pass", reason: "review_failed" },
+      { "verification/A1.json": reply("fail", [problem("blocking"), problem("minor")]), "verification/A1.2.json": reply("fail", [problem("blocking")]) },
+    ),
+  ).areas[0];
+  assert.deepEqual([second.reviews, second.problems, second.reason], [2, { blocking: 1, minor: 0 }, "review_failed"]);
+  const fixed = summarize(
+    decide(
+      { outcome: "pr_open", pull_request: "https://github.com/acme/api/pull/7", verifier: "pass", ci: "pass" },
+      { "verification/A1.json": reply("fail", [problem("blocking")]), "verification/A1.2.json": reply("pass", [problem("minor")]) },
+    ),
+  );
+  assert.deepEqual([fixed.areas[0].reviews, fixed.areas[0].problems], [2, { blocking: 0, minor: 1 }]);
+  assert.ok(!JSON.stringify(fixed).includes("src/x.ts"));
+});
+
+test("refuses a problem without a severity, a verdict that does not follow from the problems, and a verifier that disagrees with the last review", () => {
+  const decide = (verifier, files) =>
+    outDir({
+      "run.json": run,
+      "findings.json": [finding()],
+      "areas.json": [area()],
+      "decisions.json": { independent_review: true, A1: { decision: "approved", outcome: "pr_draft", verifier, ci: "pass", reason: "review_failed" } },
+      ...files,
+    });
+  assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", [problem(undefined)]) })), /problems\[0\]\.severity: undefined/);
+  assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", [problem("high")]) })), /severity: high/);
+  assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", ["src/x.ts:4: still classical"]) })), /needs place, problem and fix/);
+  // Fail only when a blocking problem stands.
+  assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", [problem("minor")]) })), /verdict: fail, with 0 blocking/);
+  assert.throws(() => summarize(decide("pass", { "verification/A1.json": reply("pass", [problem("blocking")]) })), /verdict: pass, with 1 blocking/);
+  assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("maybe", []) })), /verdict: maybe/);
+  assert.throws(() => summarize(decide("pass", { "verification/A1.json": reply("fail", [problem("blocking")]) })), /verifier: pass, but the last review/);
+  assert.throws(() => summarize(decide("fail", { "verification/A1.2.json": reply("fail", [problem("blocking")]) })), /a second review without a first/);
 });
 
 test("summarizes a run that stopped before its scan, and a complete run needs its findings", () => {
