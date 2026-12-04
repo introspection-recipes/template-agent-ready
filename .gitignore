@@ -1,0 +1,16 @@
+# Generated Pi runtime state
+.pi/bin/
+.pi/mcp-session.json
+.pi/mcporter.json
+
+# Dependencies
+node_modules/
+
+# Check output stays with the person who ran it.
+outputs/
+
+# Secrets and local state. `introspection dev` stages with `git add -A`.
+.env
+.env.*
+!.env.example
+.introspection/local.json

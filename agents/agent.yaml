@@ -1,0 +1,26 @@
+name: agent
+description: Checks a repository for the practices that make it safe and fast for coding agents to change, reviews up to eight areas to improve with the person, and opens a verified pull request for each one they approve.
+ai:
+  model: anthropic/claude-opus-5-5
+  thinking_level: medium
+tools:
+  - read
+  - bash
+  - edit
+  - write
+  - grep
+  - find
+  - ls
+  - ask_user_question
+  - introspection_open
+  - review_artifacts
+  - show_artifact
+skills:
+  - ar-connect
+  - ar-scan
+  - ar-review
+  - ar-fix
+  - ar-standards
+subagents:
+  - ar-reader
+  - ar-verifier

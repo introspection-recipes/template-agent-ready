@@ -1,0 +1,45 @@
+version: 2
+
+# `prefix: "chore"` with `include: "scope"` renders `chore(deps): …`;
+# `prefix: "chore(deps)"` would render `chore(deps)(deps): …`.
+updates:
+  - package-ecosystem: "npm" # pnpm uses the npm ecosystem
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+      exclude:
+        - "@introspection-ai/*"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      introspection:
+        applies-to: version-updates
+        patterns:
+          - "@introspection-ai/*"
+      lint-tooling:
+        applies-to: version-updates
+        patterns:
+          - "eslint"
+          - "@eslint/*"
+          - "globals"
+          - "prettier"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns:
+          - "*"

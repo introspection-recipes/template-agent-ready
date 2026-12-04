@@ -1,0 +1,3 @@
+# The runtime supplies @introspection-ai/recipes; installing the peer here would
+# pull the whole SDK into a dev install that never imports it.
+autoInstallPeers: false

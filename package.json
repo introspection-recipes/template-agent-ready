@@ -1,0 +1,51 @@
+{
+  "name": "agent-ready",
+  "version": "0.1.0",
+  "description": "Checks a repository for the practices that make it safe and fast for coding agents to change, reviews up to eight areas to improve with the person, and opens a verified pull request for each one they approve.",
+  "keywords": [
+    "pi-package",
+    "pi-coding-agent",
+    "managed-agent",
+    "recipe",
+    "agent-ready"
+  ],
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "test": "node --test test/*.test.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "scan": "node skills/ar-scan/scan.mjs"
+  },
+  "peerDependencies": {
+    "@introspection-ai/recipes": "*"
+  },
+  "devDependencies": {
+    "@eslint/js": ">=10.0.1",
+    "eslint": ">=10.16.0",
+    "globals": ">=17.15.0",
+    "prettier": ">=3.10.2"
+  },
+  "pi": {
+    "agents": [
+      "./agents/*.yaml"
+    ],
+    "skills": [
+      "./skills/*/SKILL.md"
+    ],
+    "prompts": [
+      "./prompts/*.md"
+    ],
+    "extensions": [
+      "./extensions/continue-until.mjs",
+      "./extensions/gate.mjs"
+    ]
+  },
+  "packageManager": "pnpm@11.24.0"
+}

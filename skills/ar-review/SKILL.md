@@ -1,0 +1,70 @@
+---
+name: ar-review
+description: "Third step of an agent-ready check: group the findings into at most eight areas to improve, each one change a person can approve, write a review card for each, and ask the person with review_artifacts which to turn into pull requests."
+---
+
+# Agent-ready: choose what to fix
+
+The person decides which areas become pull requests. They approve an outcome, never a mechanism: each card says what will hold afterwards, what keeps working, and what they would still do themselves.
+
+## 1. Group the findings into areas
+
+**First, what is already in flight.** List the open pull requests and the files each one changes (`gh pr list --state open --json number,title,headRefName,files`). A finding whose places an open pull request already changes is not a new area: the card for its area says "Already proposed in #N", its `kind` is `human_task`, and `you_do` is reviewing that pull request. Never offer a change that would conflict with an open pull request.
+
+An area is one change: one pull request, one task for a person, or one thing to wait for. Group findings the same change fixes, such as Dependabot coverage, groups and cooldowns in one `dependabot.yml` change, or the formatter and its CI check. At most **eight** areas, ordered by their highest band:
+
+- Start from the top of the ranking and stop at eight. A finding with no area stays in `REPORT.md`.
+- A `high` finding always has an area, even when its fix is a person's task (rotating a committed secret).
+- Leave out `info` findings: they are already in place.
+- Prefer, inside a band, the area that shortens every later change's feedback loop: CI on pull requests, then hooks and format checks, then the Makefile and `AGENTS.md`, then the rest.
+- Keep each pull request reviewable: a new linter or formatter lands with the existing code already passing it, or with a baseline, so the build stays green for everyone else. A reformat of the whole tree is its own area, never mixed with a configuration change.
+
+Write `$OUT/areas.json`:
+
+```json
+[
+  {
+    "id": "A1",
+    "title": "A pull request can't run commands in CI",
+    "findings": ["F-001", "F-004"],
+    "kind": "pull_request",
+    "why": "Two workflows put a contributor's pull request title into a shell that holds a write token.",
+    "change": "Both workflows pass the title through env: and quote it; every workflow declares contents: read and widens per job.",
+    "keeps": "Every job runs as before, with the same triggers and outputs.",
+    "you_do": [],
+    "verify": "actionlint passes; the rules for script injection and permissions pass on the branch; a test run of each workflow on the branch succeeds."
+  }
+]
+```
+
+`title` is the outcome in the person's words, not the mechanism. `kind` is `pull_request`, `human_task` or `wait`. `you_do` is empty when nothing is left to a person beyond reviewing, and names any repository setting the change needs (branch protection, a required check, a Dependabot security update toggle), since a pull request cannot change those. `verify` says what will be checked after approval; nothing in it is run now.
+
+## 2. Write the cards
+
+```sh
+node "<this skill's directory>/cards.mjs" "$OUT"
+```
+
+It checks `areas.json` against `findings.json` (at most eight areas, each finding in at most one, ordered by band, no `info` finding) and writes one card per area to `$OUT/cards/`, with `cards/index.json` listing each card's path and label. Fix every error it reports and run it again.
+
+## 3. Ask the person
+
+**Interactive.** Call `review_artifacts` with `title` "Agent-ready: what should I fix?" and `items` from `cards/index.json`, in that order. Before it, one sentence in your reply: the scorecard in a few words, how many findings and how many are high, and that approving a card asks for a pull request, or for the steps for a person, and that nothing is merged.
+
+Record each decision in `$OUT/decisions.json`, keyed by area id:
+
+```json
+{ "A1": { "decision": "approved", "comment": null }, "A2": { "decision": "changes_requested", "comment": "keep carets in the frontend app for now" } }
+```
+
+- **Approved**: the area goes to `ar-fix`. A comment with an approval is the person's instruction for how to build it; follow it.
+- **Changes requested**: revise the area as the comment says, write the cards again, and review only the revised cards once more. A second request for changes on the same area leaves it out, recorded as `changes_requested`.
+- **Not reviewed**, or the review cancelled: no change for that area.
+
+**Report only.** When the person asked for the report and no changes, skip the review: record every area `pending`, end with `show_artifact` on `$OUT/REPORT.md`, and say the cards are there for whenever they want fixes.
+
+**Delegated.** `review_artifacts` declines in a delegated run. Write `decisions.json` with every area `pending`, run `ar-fix`'s summary step, and end: the agent that started the task shows the same cards to its person and starts a fix task with the areas they approved, in the task metadata as `"agent_ready": {"approved": ["A1", "A3"]}`. A run started that way treats those areas as approved and asks nothing.
+
+## Done when
+
+`areas.json` and the cards pass `cards.mjs`, and `decisions.json` holds a decision for every area. Next is `ar-fix` for the approved areas; with none approved, its summary step only.

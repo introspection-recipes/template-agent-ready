@@ -1,0 +1,11 @@
+{
+  "name": "messy-service",
+  "version": "1.0.0",
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "express": "^4.19.0",
+    "tiny-lib": "^0.25.1",
+    "pg": ">=8.11.0",
+    "tool": "github:example/tool"
+  }
+}

@@ -1,0 +1,7 @@
+apiVersion: v1
+name: messy
+version: 0.1.0
+dependencies:
+  - name: redis
+    version: "^18.0.0"
+    repository: https://charts.example.com

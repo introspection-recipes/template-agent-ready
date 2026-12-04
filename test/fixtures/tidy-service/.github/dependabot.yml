@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "chore", include: "scope" }
+    groups:
+      compatible: { update-types: ["minor", "patch"], patterns: ["*"] }
+  - package-ecosystem: "docker"
+    directories:
+      - "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "chore", include: "scope" }
+    groups:
+      images: { patterns: ["*"] }
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "chore", include: "scope" }
+    groups:
+      images: { patterns: ["*"] }
+  - package-ecosystem: "helm"
+    directory: "/chart"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "chore", include: "scope" }
+    groups:
+      charts: { patterns: ["*"] }
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "ci" }
+    groups:
+      actions: { patterns: ["*"] }

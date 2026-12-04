@@ -1,0 +1,11 @@
+.git/
+.github/
+.githooks/
+docs/
+test/
+node_modules/
+Makefile
+eslint.config.mjs
+.prettierrc.json
+.prettierignore
+.editorconfig

@@ -1,0 +1,38 @@
+# -- Replicas of the service
+replicaCount: 2
+image:
+  # -- Image repository
+  repository: tidy
+  # -- Image tag; defaults to the chart's appVersion
+  tag: ""
+serviceAccount:
+  # -- Create a service account
+  create: true
+  # -- Service account name
+  name: ""
+  # -- Mount the token only if the pod calls the Kubernetes API
+  automountServiceAccountToken: false
+# -- Container resources
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 128Mi
+# -- Pod security context
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+# -- Container security context
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+# -- Node selector
+nodeSelector: {}
+# -- Tolerations
+tolerations: []
+# -- Affinity
+affinity: {}

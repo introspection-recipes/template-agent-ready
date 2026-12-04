@@ -1,0 +1,22 @@
+{
+  "name": "tidy-service",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev": "node src/index.js",
+    "test": "node --test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "express": ">=5.1.0",
+    "pg": ">=8.11.0"
+  },
+  "devDependencies": {
+    "eslint": ">=10.0.0",
+    "prettier": ">=3.10.0"
+  }
+}
