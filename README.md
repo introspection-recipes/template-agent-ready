@@ -105,8 +105,7 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
 
 ### With the CLI
 
-1. Register each repository to check: `introspection repositories add your-org/your-repo`.
-2. Create your own copy of this template, a local git repository:
+1. Create your own copy of this template, a local git repository:
 
    ```bash
    introspection init agent-ready --template template-agent-ready
@@ -115,7 +114,7 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
 
    Keep the name `agent-ready`, so the manifest stays `.introspection/agent-ready.yaml`. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`.
 
-   In `.introspection/agent-ready.yaml`, grant the repositories to check:
+   Register each repository to check with `introspection repositories add your-org/your-repo`, and grant it in `.introspection/agent-ready.yaml`:
 
    ```yaml
    runtime:
@@ -140,8 +139,8 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
 
    The GitHub App must reach your new repository too: with access to selected repositories only, add it there.
 
-3. Turn on required-review branch protection on every branch the agent can push to.
-4. `introspection check`, then `introspection runtimes create` from your copy to create the runtime and its first version. Later versions build from each push to your default branch. Start a chat on the runtime: "Check my repository is agent-ready".
+2. Turn on required-review branch protection on every branch the agent can push to.
+3. `introspection check`, then `introspection runtimes create` from your copy to create the runtime and its first version. Later versions build from each push to your default branch. Start a chat on the runtime: "Check my repository is agent-ready".
 
 ## Use your own model endpoint (`llm_mode: byok`)
 
