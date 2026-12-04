@@ -136,6 +136,12 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
    introspection repositories add agent-ready --provider introspection
    ```
 
+   Register each repository you granted with the project, through your GitHub connection:
+
+   ```bash
+   introspection repositories add your-org/your-repo
+   ```
+
 2. Turn on required-review branch protection on every branch the agent can push to.
 3. `introspection check`, then `introspection runtimes create` from your copy to create the runtime and its first version. Later versions build from each push to your default branch. Start a chat on the runtime: "Check my repository is agent-ready".
 
