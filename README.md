@@ -77,59 +77,76 @@ A round offers at most eight cards, labelled by priority: P0 (high), P1 (medium)
 
 ## Run it on your own repository
 
-**1. Install the Introspection CLI and Pi** (once; needs Node.js 24 or later):
-
-```bash
-npm install -g @introspection-ai/cli @earendil-works/pi-coding-agent
-pi auth login anthropic       # sign in with your Claude account, or add --api-key
-```
-
-The first run installs the Recipes extension Pi needs; nothing else is required.
-
-**2. Make your own copy of this Recipe** (once), in a folder that is not inside a git repository:
-
-```bash
-cd ~/src
-introspection init agent-ready --template template-agent-ready
-```
-
-`init` copies this template without its history into `~/src/agent-ready`, a repository of its own that you can change, commit and later deploy. Run it outside the repository you want checked: inside a git repository, `init` adds the Recipe to that repository instead. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`.
-
-**3. Run it from inside the repository you want checked:**
-
-```bash
-cd ~/src/your-repo
-introspection local --work-dir ~/src/agent-ready -- "Check this repository is agent-ready"
-```
-
-`--work-dir` only tells the CLI where the Recipe is; the agent checks the repository you are in. Ask for "a report only" to change nothing, or name paths to leave out ("skip vendor/"). The results go to `.agent-ready/` at the root of your repository, which the agent adds to `.git/info/exclude` so git never sees it; delete the folder when you are done. Pi also leaves a `.pi/` folder of its own session state in the directory it runs in; delete it too, or add it to your ignore list. Fixes are made in worktrees under that folder, on `agent-ready/<area>` branches, and nothing is pushed or opened for an area you did not approve. The verifier asks for `openai/gpt-6.2-astra`: if your Pi cannot reach it, answer **No, I have my own review process** when asked about an independent review, or set the verifier's `ai.model` in your copy to a model it can reach, ideally of a different family from the lead's.
-
-## Deploy on the platform
-
-1. Create your own copy from this template, as in step 2 above, and push it to a repository of yours:
+1. Install the Introspection CLI and Pi (once; needs Node.js 24 or later):
 
    ```bash
+   npm install -g @introspection-ai/cli @earendil-works/pi-coding-agent
+   pi auth login anthropic       # sign in with your Claude account, or add --api-key
+   ```
+
+   The first run installs the Recipes extension Pi needs; nothing else is required.
+
+2. Make your own copy of this Recipe (once), in a folder that is not inside a git repository:
+
+   ```bash
+   cd ~/src
    introspection init agent-ready --template template-agent-ready
    ```
 
-   Push it to GitHub, or to a repository the platform hosts (`introspection repositories add <slug> --provider hosted`), which needs no GitHub integration.
+   `init` copies this template without its history into `~/src/agent-ready`, a repository of its own that you can change, commit and later deploy. Run it outside the repository you want checked: inside a git repository, `init` adds the Recipe to that repository instead. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`.
 
-   Keep the name `agent-ready`, so the manifest stays `.introspection/agent-ready.yaml`. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`. GitHub's **Use this template** works too.
+3. Run it from inside the repository you want checked:
 
-   In `.introspection/agent-ready.yaml`, grant the repositories to check:
-
-   ```yaml
-   runtime:
-     llm_mode: managed
-     github:
-       repositories:
-         - your-org/your-repo
-       permissions:
-         contents: write # read, for a check that opens no pull requests
-         pull_requests: write # leave out with contents: read
+   ```bash
+   cd ~/src/your-repo
+   introspection local --work-dir ~/src/agent-ready -- "Check this repository is agent-ready"
    ```
 
+   `--work-dir` only tells the CLI where the Recipe is; the agent checks the repository you are in. Ask for "a report only" to change nothing, or name paths to leave out ("skip vendor/"). The results go to `.agent-ready/` at the root of your repository, which the agent adds to `.git/info/exclude` so git never sees it; delete the folder when you are done. Pi also leaves a `.pi/` folder of its own session state in the directory it runs in; delete it too, or add it to your ignore list. Fixes are made in worktrees under that folder, on `agent-ready/<area>` branches, and nothing is pushed or opened for an area you did not approve. The verifier asks for `openai/gpt-6.2-astra`: if your Pi cannot reach it, answer **No, I have my own review process** when asked about an independent review, or set the verifier's `ai.model` in your copy to a model it can reach, ideally of a different family from the lead's.
+
+## Deploy on the platform
+
+Sign up, then connect GitHub to your organization, so the agent can read the repositories to check and open pull requests on them. In the dashboard, or:
+
+```bash
+introspection login
+introspection open --integrations github --wait
+```
+
+The GitHub App must reach every repository you want checked.
+
+### Start the Operator
+
+Ask the Operator, in the dashboard chat or with `introspection operator`:
+
+> Create a new recipe from `template-agent-ready` and deploy it.
+
+Tell it which repositories to check. When the runtime is ready, start a chat on it: "Check my repository is agent-ready".
+
+### With the CLI
+
+1. Create your own copy of this template, grant it the repository to check, and push it to GitHub:
+
+   ```bash
+   introspection init agent-ready --template template-agent-ready
+   cd agent-ready
+
+   REPO=your-org/your-repo   # the repository to check
+   introspection repositories add "$REPO"
+   sed -i.bak "s#your-org/your-repo#$REPO#" .introspection/agent-ready.yaml && rm .introspection/agent-ready.yaml.bak
+
+   git add -A && git commit -m "chore: check $REPO"
+   git remote add origin git@github.com:${REPO%%/*}/agent-ready.git   # an empty repository you created on GitHub
+   git push -u origin main
+   ```
+
+   To check several repositories, add each one and list it under `runtime.github.repositories` in `.introspection/agent-ready.yaml`.
+
+   Keep the name `agent-ready`, so the manifest stays `.introspection/agent-ready.yaml`. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`.
+
    `llm_mode: managed` runs the agents on Introspection's managed models, so no credential or endpoint is bound. To use your own key or keep model calls inside your boundary, see [Use your own model endpoint](#use-your-own-model-endpoint-llm_mode-byok).
+
+   The GitHub App must reach your new repository too: with access to selected repositories only, add it there.
 
 2. Turn on required-review branch protection on every branch the agent can push to.
 3. `introspection check`, then `introspection runtimes create` from your copy to create the runtime and its first version. Later versions build from each push to your default branch. Start a chat on the runtime: "Check my repository is agent-ready".

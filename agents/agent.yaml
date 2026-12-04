@@ -21,6 +21,10 @@ skills:
   - ar-review
   - ar-fix
   - ar-standards
+# The footer shows this phase's steps; ar-standards is the reference they share, not a step.
+phases:
+  - name: agent-ready
+    skills: [ar-connect, ar-scan, ar-review, ar-fix]
 subagents:
   - ar-reader
   - ar-verifier

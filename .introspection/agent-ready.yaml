@@ -3,5 +3,10 @@ path: .
 description: Agent-ready check and verified fixes for the repositories this runtime is granted
 runtime:
   llm_mode: managed
-  # No repository is granted here. A deployment adds its own under
-  # runtime.github (see README, "Deploy on the platform"); a local run needs none.
+  # The repositories to check: replace the placeholder below with yours.
+  github:
+    repositories:
+      - your-org/your-repo
+    permissions:
+      contents: write # read, for a check that opens no pull requests
+      pull_requests: write # leave out with contents: read
