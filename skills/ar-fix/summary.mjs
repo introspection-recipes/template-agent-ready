@@ -78,6 +78,9 @@ function checksOf(id, d, review, outcome, verifier) {
     if (verifier === null && !needs.ci) fail(`a pr_draft with no review needs a CI reason, not ${reason}`);
   }
   if (verifier === "interrupted" && outcome !== "pr_draft") fail(`an interrupted review leaves a pr_draft, not ${outcome}`);
+  // An interrupted review ends the review and its repair: CI on the head is
+  // only observed, and the draft stays for the review, whatever CI shows.
+  if (verifier === "interrupted" && reason !== "review_failed") fail(`an interrupted review leaves reason review_failed, not ${reason}`);
   const preexisting = d.preexisting_failures ?? [];
   if (!Array.isArray(preexisting) || !preexisting.every((name) => typeof name === "string")) {
     throw new Error(`decisions.${id}.preexisting_failures: ${JSON.stringify(preexisting)}`);
@@ -101,7 +104,9 @@ const SEVERITIES = ["blocking", "minor"];
 // The last review of an area, from the verifier's replies the lead wrote:
 // verification/<id>.json for the first, <id>.2.json for the second and last.
 // A review that ended without a verdict (interrupted) has no reply, only the
-// lead's note in verification/<id>.md, and counts toward the two.
+// lead's note in verification/<id>.md, counts toward the two, and is the last:
+// no review follows it. A pass or a fail always has its reply; no reply, and
+// zero reviews, only when no review ran or the first was interrupted.
 // Counts only: the places and problems stay in the verification files.
 function reviewsOf(outDir, id, verifier) {
   const name = (n) => path.join("verification", n);
@@ -114,6 +119,12 @@ function reviewsOf(outDir, id, verifier) {
     }
     // The interrupted review left no verdict to compare with an earlier one.
     return { reviews: first ? 2 : 1, problems: null };
+  }
+  if (["pass", "fail"].includes(verifier) && !first) {
+    throw new Error(`decisions.${id}.verifier: ${verifier} needs the review's reply in ${name(`${id}.json`)}`);
+  }
+  if (["skipped", null].includes(verifier) && first) {
+    throw new Error(`decisions.${id}.verifier: ${verifier}, but a review replied in ${name(`${id}.json`)}`);
   }
   if (!first) return { reviews: 0, problems: null };
   const file = name(second ? `${id}.2.json` : `${id}.json`);
