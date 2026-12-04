@@ -23,7 +23,6 @@
 // command does not set itself is no path: each bash call is a new shell.
 const OUT_DIR = String.raw`(?:^|/)(?:outputs/agent-ready|\.agent-ready)`;
 const WORKTREE = new RegExp(`${OUT_DIR}/worktrees/`);
-const VERIFICATION = new RegExp(`${OUT_DIR}/verification/`);
 
 const TREE_CHANGING = new Set([
   "add",
@@ -479,11 +478,10 @@ export function createGate({ lead } = {}) {
     // Returns why a call is refused, or null to let it run.
     check(toolName, input, cwd = "") {
       if (toolName === "bash") return checkBash(String(input?.command ?? ""), cwd);
+      // A subagent has no write or edit tool, and reports what it found to the
+      // lead; this holds it should one be given either.
       if (!lead && (toolName === "write" || toolName === "edit")) {
-        const file = join(cwd, String(input?.path ?? input?.file_path ?? ""));
-        if (!under(VERIFICATION, file) && !under(WORKTREE, file)) {
-          return "A subagent's write and edit tools reach only the output folder's verification/ and worktrees/ directories.";
-        }
+        return "A subagent changes no file, its own worktree included. Put what you found, with path:line and the fix you suggest, in your reply to the lead.";
       }
       return null;
     },
