@@ -109,9 +109,11 @@ Ask the Operator, in the dashboard chat or with `introspection operator`:
 
 > Create a new recipe from `template-agent-ready` and deploy it.
 
-Tell it which repositories to check. When the runtime is ready, start a chat on it: "Check my repository is agent-ready".
+Tell it which repositories to check; it keeps your copy on Introspection, so there is no repository of your own to set up. When the runtime is ready, start a chat on it: "Check my repository is agent-ready".
 
 ### With the CLI
+
+To keep your copy in a GitHub repository of your own:
 
 1. Create your own copy of this template, grant it the repository to check, and push it to GitHub:
 
