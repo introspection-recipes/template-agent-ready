@@ -105,37 +105,26 @@ Tell it which repositories to check. When the runtime is ready, start a chat on 
 
 ### With the CLI
 
-1. Create your own copy of this template, a local git repository:
+1. Create your own copy of this template, grant it the repository to check, and push it to GitHub:
 
    ```bash
    introspection init agent-ready --template template-agent-ready
    cd agent-ready
+
+   REPO=your-org/your-repo   # the repository to check
+   introspection repositories add "$REPO"
+   perl -pi -e "s#your-org/your-repo#$REPO#" .introspection/agent-ready.yaml
+
+   git add -A && git commit -m "chore: check $REPO"
+   git remote add origin git@github.com:${REPO%%/*}/agent-ready.git   # an empty repository you created on GitHub
+   git push -u origin main
    ```
+
+   To check several repositories, add each one and list it under `runtime.github.repositories` in `.introspection/agent-ready.yaml`.
 
    Keep the name `agent-ready`, so the manifest stays `.introspection/agent-ready.yaml`. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`.
 
-   Register each repository to check with `introspection repositories add your-org/your-repo`, and grant it in `.introspection/agent-ready.yaml`:
-
-   ```yaml
-   runtime:
-     llm_mode: managed
-     github:
-       repositories:
-         - your-org/your-repo
-       permissions:
-         contents: write # read, for a check that opens no pull requests
-         pull_requests: write # leave out with contents: read
-   ```
-
    `llm_mode: managed` runs the agents on Introspection's managed models, so no credential or endpoint is bound. To use your own key or keep model calls inside your boundary, see [Use your own model endpoint](#use-your-own-model-endpoint-llm_mode-byok).
-
-   Commit it, and push it to an empty repository you create on GitHub (no README):
-
-   ```bash
-   git add -A && git commit -m "chore: grant the repositories to check"
-   git remote add origin git@github.com:your-org/agent-ready.git
-   git push -u origin main
-   ```
 
    The GitHub App must reach your new repository too: with access to selected repositories only, add it there.
 
