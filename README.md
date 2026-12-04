@@ -86,15 +86,40 @@ introspection local --work-dir ~/src/agent-ready -- "Check this repository is ag
 
 ## Deploy on the platform
 
-1. Create your own copy from this template, as in step 2 above, and push it to a repository of yours:
+Sign up, then connect GitHub to your organization, so the agent can read the repositories to check and open pull requests on them. In the dashboard, or:
+
+```bash
+introspection login
+introspection open --integrations github --wait
+```
+
+The GitHub App must reach every repository you want checked.
+
+### With the Operator
+
+Ask the Operator, in the dashboard chat or with `introspection operator`:
+
+> Create a new recipe from `template-agent-ready` and deploy it.
+
+Tell it which repositories to check. When the runtime is ready, start a chat on it: "Check my repository is agent-ready".
+
+### With the CLI
+
+1. Create your own copy of this template, in one of three ways:
 
    ```bash
+   # A GitHub repository of yours, cloned here
+   gh repo create your-org/agent-ready --template introspection-recipes/template-agent-ready --private --clone
+
+   # Or a repository the platform hosts on your data plane, seeded from the template; then clone it
+   introspection repositories add agent-ready --provider introspection \
+     --template https://github.com/introspection-recipes/template-agent-ready
+
+   # Or a local copy, which you push to either
    introspection init agent-ready --template template-agent-ready
    ```
 
-   Push it to GitHub, or to a repository the platform hosts (`introspection repositories add <slug> --provider hosted`), which needs no GitHub integration.
-
-   Keep the name `agent-ready`, so the manifest stays `.introspection/agent-ready.yaml`. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`. GitHub's **Use this template** works too.
+   Keep the name `agent-ready`, so the manifest stays `.introspection/agent-ready.yaml`. The template is private, so your git credentials must reach `introspection-recipes/template-agent-ready`.
 
    In `.introspection/agent-ready.yaml`, grant the repositories to check:
 
