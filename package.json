@@ -24,7 +24,7 @@
     "scan": "node skills/ar-scan/scan.mjs"
   },
   "peerDependencies": {
-    "@introspection-ai/recipes": "*"
+    "@introspection-ai/recipes": ">=0.72.0"
   },
   "devDependencies": {
     "@eslint/js": ">=10.0.1",

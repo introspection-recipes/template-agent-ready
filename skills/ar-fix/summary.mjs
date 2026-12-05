@@ -16,26 +16,27 @@ import { held } from "../ar-review/cards.mjs";
 
 const DECISIONS = ["approved", "changes_requested", "not_reviewed", "pending"];
 const OUTCOMES = ["pr_open", "pr_draft", "not_needed", "verifier_failed", "blocked", "human_task", "waiting", null];
-// The review of a pull request: the verifier's verdict; interrupted when the
-// last review ended without one; the lead's own when it had no subagent tool;
-// or none because the person chose to open it ready. Absent when the CI budget
-// ran out before any review.
-const VERIFIERS = ["pass", "fail", "interrupted", "self_review", "skipped", null];
-// The pull request's checks on its final commit: awaited on a draft before it
-// is marked ready, or not awaited because the person chose to open it ready.
-const CI = ["pass", "fail", "pending", "none", "not_awaited", null];
+// The review of a pull request: the reviewer's verdict; interrupted when the
+// last review ended without one; or skipped because the person answered No,
+// they have their own review process. Absent when CI was never green, so no
+// review was asked for.
+const VERIFIERS = ["pass", "fail", "interrupted", "skipped", null];
+// The pull request's checks on its final commit, always awaited before a
+// review or gh pr ready.
+const CI = ["pass", "fail", "pending", "none", null];
+const GREEN = ["pass", "none"];
 // Why a pull request was left a draft: the CI state each CI reason needs, and
 // the verifiers each review reason needs.
 const DRAFT_REASONS = {
   checks_failed: { ci: "fail" },
   checks_pending: { ci: "pending" },
   review_failed: { verifiers: ["fail", "interrupted"] },
-  self_review: { verifiers: ["self_review"] },
 };
 
 // A pull request's CI state, a draft's reason and the checks accepted as
 // failing on the base branch too, checked against the person's review choice,
-// the outcome and the verifier: only the combinations ar-fix produces.
+// the outcome and the verifier: only the combinations ar-fix produces with the
+// review skill's "From pull request to ready".
 function checksOf(id, d, review, outcome, verifier) {
   const fail = (what) => {
     throw new Error(`decisions.${id}: ${what}`);
@@ -47,20 +48,21 @@ function checksOf(id, d, review, outcome, verifier) {
   if (ci === "none" && !(typeof d.ci_evidence === "string" && d.ci_evidence.trim())) {
     fail("ci none needs ci_evidence: no check registered, and no workflow runs on pull requests");
   }
-  // Opened ready without a review, and without waiting for CI, only when the
-  // person said No to an independent review. A missing answer counts as Yes.
-  const unreviewed = review === false;
-  if ((verifier === "skipped" || ci === "not_awaited") && !unreviewed) {
-    fail(`verifier ${verifier} and ci ${ci} need independent_review false, not ${review}`);
+  // The question is asked once CI is green. No: marked ready without a
+  // review. Yes, or no answer: reviewed first.
+  if (verifier === "skipped") {
+    if (review !== false) fail(`verifier skipped needs independent_review false, not ${review}`);
+    if (outcome !== "pr_open") fail(`verifier skipped leaves a pr_open, not ${outcome}`);
   }
-  if ((verifier === "skipped") !== (ci === "not_awaited")) fail(`verifier ${verifier} goes with ci ${ci}`);
+  if (["pass", "fail", "interrupted"].includes(verifier) && review === false) {
+    fail(`verifier ${verifier} needs independent_review true or unanswered, not false`);
+  }
   if (outcome === "pr_open") {
-    if (unreviewed && verifier !== "skipped") fail(`pr_open without an independent review needs verifier skipped, not ${verifier}`);
-    // Marked ready after a review only when it passed and CI is green on the final commit.
-    if (!unreviewed && verifier !== "pass") fail(`pr_open needs verifier pass, not ${verifier}`);
-    if (!unreviewed && !["pass", "none"].includes(ci)) {
-      throw new Error(`decisions.${id}.ci: ${ci}, but the pull request was marked ready`);
-    }
+    // Marked ready only with CI green on the final commit, after a passing
+    // review, or without one when the person said No.
+    if (!GREEN.includes(ci)) throw new Error(`decisions.${id}.ci: ${ci}, but the pull request was marked ready`);
+    if (review === false && verifier !== "skipped") fail(`pr_open after No needs verifier skipped, not ${verifier}`);
+    if (review !== false && verifier !== "pass") fail(`pr_open needs verifier pass, not ${verifier}`);
   }
   // A draft always says why, and its CI state on the final commit. A blocked
   // area says why in words, and that stays in decisions.json.
@@ -74,7 +76,7 @@ function checksOf(id, d, review, outcome, verifier) {
     if (needs.verifiers && !needs.verifiers.includes(verifier)) {
       throw new Error(`decisions.${id}.reason: ${reason} needs verifier ${needs.verifiers.join(" or ")}, not ${verifier}`);
     }
-    // No review ran only when the CI budget ran out first.
+    // No review ran only when CI was never green, whatever was answered.
     if (verifier === null && !needs.ci) fail(`a pr_draft with no review needs a CI reason, not ${reason}`);
   }
   if (verifier === "interrupted" && outcome !== "pr_draft") fail(`an interrupted review leaves a pr_draft, not ${outcome}`);
@@ -97,11 +99,11 @@ function read(outDir, name, fallback) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
-// How bad a problem the verifier returns is. Only a blocking one fails a
+// How bad a problem the reviewer returns is. Only a blocking one fails a
 // review; minor ones are listed for the person.
 const SEVERITIES = ["blocking", "minor"];
 
-// The last review of an area, from the verifier's replies the lead wrote:
+// The last review of an area, from the reviewer's replies the lead wrote:
 // verification/<id>.json for the first, <id>.2.json for the second and last.
 // A review that ended without a verdict (interrupted) has no reply, only the
 // lead's note in verification/<id>.md, counts toward the two, and is the last:
@@ -133,9 +135,9 @@ function reviewsOf(outDir, id, verifier) {
   if (!Array.isArray(reply.problems)) throw new Error(`${file}.problems: ${JSON.stringify(reply.problems)}`);
   const problems = { blocking: 0, minor: 0 };
   reply.problems.forEach((p, i) => {
-    const fields = ["place", "problem", "fix"];
+    const fields = ["place", "fix"];
     if (p === null || typeof p !== "object" || !fields.every((f) => typeof p[f] === "string")) {
-      throw new Error(`${file}.problems[${i}]: needs place, problem and fix`);
+      throw new Error(`${file}.problems[${i}]: needs place and fix`);
     }
     if (!SEVERITIES.includes(p.severity)) throw new Error(`${file}.problems[${i}].severity: ${p.severity}`);
     problems[p.severity] += 1;
@@ -156,8 +158,9 @@ export function summarize(outDir) {
   const scan = read(outDir, "scan.json", null);
   const areas = read(outDir, "areas.json", []);
   const decisions = read(outDir, "decisions.json", {});
-  // The person's answer to "review each pull request with a different model
-  // first?", asked once after the review approved a pull request area.
+  // The person's answer to "review it with a different model before it's
+  // marked ready?", asked once, at the first pull request whose CI is green;
+  // absent when none was.
   const review = decisions.independent_review ?? null;
   if (![true, false, null].includes(review)) throw new Error(`decisions.independent_review: ${review}`);
 

@@ -17,14 +17,24 @@ function outDir(files) {
 
 const run = { repository: "acme/api", commit: "a".repeat(40), mode: "interactive", run_status: "complete" };
 
-// A verifier's reply, as the lead writes it to verification/.
-const problem = (severity, over = {}) => ({ place: "src/x.ts:4", problem: "Still classical", fix: "Use the switch", severity, ...over });
+// The reviewer's reply, as the lead writes it to verification/.
+const problem = (severity, over = {}) => ({
+  place: "src/x.ts:4",
+  severity,
+  scenario: "Run the workflow on a pull request",
+  expected: "The new check runs",
+  actual: "It is skipped",
+  fix: "Add pull_request to its triggers",
+  ...over,
+});
 const reply = (verdict, problems) => ({
+  summary: "Adds a lint check to CI.",
   area: "A1",
   commit: "b".repeat(40),
   verdict,
-  checks: [{ command: "npm test", passed: true, log: "verify-a1.logs/test.log" }],
+  checks: [{ command: "npm test", passed: true, result: "12 tests passed, as the brief shows" }],
   problems,
+  not_verified: [],
 });
 // The first review's reply for an area, with the verdict its verifier records.
 const replied = (verdict, id = "A1") => ({ [`verification/${id}.json`]: { ...reply(verdict, verdict === "fail" ? [problem("blocking")] : []), area: id } });
@@ -108,11 +118,11 @@ test("refuses an unknown decision, outcome, verifier or review choice", () => {
   assert.throws(() => summarize(review), /independent_review: yes/);
 });
 
-test("a pull request left a draft after two failed reviews, and one opened ready without a review", () => {
+test("a pull request left a draft after two failed reviews", () => {
   const dir = outDir({
     "run.json": run,
-    "findings.json": [finding(), finding({ id: "F-002" })],
-    "areas.json": [area({ findings: ["F-001"] }), area({ id: "A2", findings: ["F-002"] })],
+    "findings.json": [finding()],
+    "areas.json": [area({ findings: ["F-001"] })],
     "decisions.json": {
       independent_review: true,
       A1: {
@@ -123,35 +133,80 @@ test("a pull request left a draft after two failed reviews, and one opened ready
         ci: "pass",
         reason: "review_failed",
       },
-      A2: {
-        decision: "approved",
-        outcome: "pr_draft",
-        pull_request: "https://github.com/acme/api/pull/9",
-        verifier: "self_review",
-        ci: "none",
-        ci_evidence: "no check after 3 minutes; no workflow runs on pull_request",
-        reason: "self_review",
-      },
     },
     ...replied("fail"),
     "verification/A1.2.json": reply("fail", [problem("blocking")]),
   });
-  const [a1, a2] = summarize(dir).areas;
+  const [a1] = summarize(dir).areas;
   assert.deepEqual([a1.outcome, a1.verifier, a1.pull_request], ["pr_draft", "fail", "https://github.com/acme/api/pull/8"]);
   assert.deepEqual([a1.ci, a1.reason], ["pass", "review_failed"]);
-  assert.deepEqual([a2.outcome, a2.verifier, a2.reason], ["pr_draft", "self_review", "self_review"]);
-  const ready = outDir({
-    "run.json": run,
-    "findings.json": [finding()],
-    "areas.json": [area()],
-    "decisions.json": {
-      independent_review: false,
-      A1: { decision: "approved", outcome: "pr_open", pull_request: "https://github.com/acme/api/pull/7", verifier: "skipped", ci: "not_awaited" },
-    },
-  });
-  const summary = summarize(ready);
+});
+
+test("No, I have my own review process: marked ready once CI is green, with no review", () => {
+  const decide = (a1, files = {}) =>
+    outDir({
+      "run.json": run,
+      "findings.json": [finding()],
+      "areas.json": [area()],
+      "decisions.json": { independent_review: false, A1: { decision: "approved", pull_request: "https://github.com/acme/api/pull/7", ...a1 } },
+      ...files,
+    });
+  const summary = summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "pass" }));
   assert.equal(summary.independent_review, false);
-  assert.deepEqual([summary.areas[0].outcome, summary.areas[0].verifier, summary.areas[0].ci], ["pr_open", "skipped", "not_awaited"]);
+  const [a1] = summary.areas;
+  assert.deepEqual([a1.outcome, a1.verifier, a1.ci, a1.reason, a1.reviews, a1.problems], ["pr_open", "skipped", "pass", null, 0, null]);
+  const none = summarize(
+    decide({ outcome: "pr_open", verifier: "skipped", ci: "none", ci_evidence: "no check after 3 minutes; no workflow runs on pull_request" }),
+  );
+  assert.deepEqual([none.areas[0].verifier, none.areas[0].ci], ["skipped", "none"]);
+  // Never before CI is green, never as a draft, and never with a review.
+  for (const ci of ["fail", "pending", null]) {
+    assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci })), /marked ready/, String(ci));
+  }
+  assert.throws(
+    () => summarize(decide({ outcome: "pr_draft", verifier: "skipped", ci: "fail", reason: "checks_failed" })),
+    /verifier skipped leaves a pr_open, not pr_draft/,
+  );
+  assert.throws(() => summarize(decide({ outcome: "pr_open", ci: "pass" })), /pr_open after No needs verifier skipped, not null/);
+  assert.throws(
+    () => summarize(decide({ outcome: "pr_open", verifier: "pass", ci: "pass" }, replied("pass"))),
+    /verifier pass needs independent_review true or unanswered, not false/,
+  );
+});
+
+test("CI never green leaves a draft with no review, whatever was answered", () => {
+  for (const review of [true, false, null]) {
+    for (const [ci, reason] of [
+      ["fail", "checks_failed"],
+      ["pending", "checks_pending"],
+    ]) {
+      const dir = outDir({
+        "run.json": run,
+        "findings.json": [finding()],
+        "areas.json": [area()],
+        "decisions.json": {
+          ...(review === null ? {} : { independent_review: review }),
+          A1: { decision: "approved", outcome: "pr_draft", pull_request: "https://github.com/acme/api/pull/7", ci, reason },
+        },
+      });
+      const [a1] = summarize(dir).areas;
+      assert.deepEqual([a1.outcome, a1.verifier, a1.reviews, a1.ci, a1.reason], ["pr_draft", null, 0, ci, reason], `${review} ${ci}`);
+    }
+  }
+});
+
+test("an unanswered question counts as Yes: a pull request is marked ready only after a passing review", () => {
+  const decide = (a1, files = {}) =>
+    outDir({
+      "run.json": run,
+      "findings.json": [finding()],
+      "areas.json": [area()],
+      "decisions.json": { A1: { decision: "approved", pull_request: "https://github.com/acme/api/pull/7", ...a1 } },
+      ...files,
+    });
+  const [a1] = summarize(decide({ outcome: "pr_open", verifier: "pass", ci: "pass" }, replied("pass"))).areas;
+  assert.deepEqual([a1.outcome, a1.verifier, a1.reviews], ["pr_open", "pass", 1]);
+  assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "pass" })), /verifier skipped needs independent_review false, not null/);
 });
 
 test("records the CI state on a draft's final commit, why a draft stayed one, and the checks failing on the base branch too", () => {
@@ -254,17 +309,17 @@ test("refuses a combination of review choice, outcome, verifier and CI the fix s
   // Marked ready after a review only when it passed.
   assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "fail", ci: "pass" })), /pr_open needs verifier pass, not fail/);
   assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "interrupted", ci: "pass" })), /pr_open needs verifier pass/);
-  // No review and no wait for CI only when the person said No.
+  // No review only when the person said No.
   for (const review of [true, null]) {
     assert.throws(
-      () => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "not_awaited" }, review)),
-      /need independent_review false/,
+      () => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "pass" }, review)),
+      /verifier skipped needs independent_review false/,
       String(review),
     );
   }
-  assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "fail" }, false)), /verifier skipped goes with ci fail/);
-  assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "fail" })), /need independent_review false/);
-  assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "pass", ci: "pass" }, false)), /needs verifier skipped, not pass/);
+  // The states the earlier flow had are gone: CI is always awaited, and the lead always has the review action.
+  assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "not_awaited" }, false)), /ci: not_awaited/);
+  assert.throws(() => summarize(decide({ outcome: "pr_draft", verifier: "self_review", ci: "pass", reason: "self_review" })), /verifier: self_review/);
   // A draft always says why, and its CI state.
   assert.throws(() => summarize(decide({ outcome: "pr_draft", verifier: "fail", ci: "pass" })), /a pr_draft needs a reason/);
   assert.throws(() => summarize(decide({ outcome: "pr_draft", verifier: "fail", reason: "review_failed" })), /a pr_draft needs its ci state/);
@@ -272,13 +327,10 @@ test("refuses a combination of review choice, outcome, verifier and CI the fix s
     () => summarize(decide({ outcome: "pr_draft", verifier: "pass", ci: "pass", reason: "review_failed" })),
     /review_failed needs verifier fail or interrupted, not pass/,
   );
-  assert.throws(
-    () => summarize(decide({ outcome: "pr_draft", verifier: "fail", ci: "pass", reason: "self_review" })),
-    /self_review needs verifier self_review/,
-  );
+  assert.throws(() => summarize(decide({ outcome: "pr_draft", verifier: "fail", ci: "pass", reason: "self_review" })), /reason: self_review/);
   // No checks needs its evidence.
   assert.throws(() => summarize(decide({ outcome: "pr_open", verifier: "pass", ci: "none" })), /ci none needs ci_evidence/);
-  // The CI budget ran out before any review: a draft with a CI reason and no verifier.
+  // CI was never green: a draft with a CI reason and no verifier.
   const early = summarize(decide({ outcome: "pr_draft", ci: "fail", reason: "checks_failed" })).areas[0];
   assert.deepEqual([early.verifier, early.reviews, early.ci, early.reason], [null, 0, "fail", "checks_failed"]);
   assert.throws(
@@ -366,9 +418,9 @@ test("a passing or failing verdict needs its review's reply, and no review repli
     () => summarize(decide({ outcome: "pr_draft", verifier: "pass", ci: "pending", reason: "checks_pending" })),
     /verifier: pass needs the review's reply/,
   );
-  // Zero reviews only when none ran: opened ready without one, or the CI budget ran out first.
+  // Zero reviews only when none ran: the person said No, or CI was never green.
   assert.throws(
-    () => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "not_awaited" }, replied("pass"), false)),
+    () => summarize(decide({ outcome: "pr_open", verifier: "skipped", ci: "pass" }, replied("pass"), false)),
     /verifier: skipped, but a review replied/,
   );
   assert.throws(() => summarize(decide({ outcome: "pr_draft", ci: "fail", reason: "checks_failed" }, replied("pass"))), /verifier: null, but a review replied/);
@@ -387,7 +439,7 @@ test("counts the blocking and minor problems the last review left, and how many 
     "run.json": run,
     "findings.json": [finding()],
     "areas.json": [area()],
-    "decisions.json": { independent_review: false, A1: { decision: "approved", outcome: "pr_open", verifier: "skipped", ci: "not_awaited" } },
+    "decisions.json": { independent_review: false, A1: { decision: "approved", outcome: "pr_open", verifier: "skipped", ci: "pass" } },
   });
   const none = summarize(unreviewed).areas[0];
   assert.deepEqual([none.reviews, none.problems], [0, null]);
@@ -436,7 +488,7 @@ test("refuses a problem without a severity, a verdict that does not follow from 
     });
   assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", [problem(undefined)]) })), /problems\[0\]\.severity: undefined/);
   assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", [problem("high")]) })), /severity: high/);
-  assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", ["src/x.ts:4: still classical"]) })), /needs place, problem and fix/);
+  assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", ["src/x.ts:4: still classical"]) })), /needs place and fix/);
   // Fail only when a blocking problem stands.
   assert.throws(() => summarize(decide("fail", { "verification/A1.json": reply("fail", [problem("minor")]) })), /verdict: fail, with 0 blocking/);
   assert.throws(() => summarize(decide("pass", { "verification/A1.json": reply("pass", [problem("blocking")]) })), /verdict: pass, with 1 blocking/);

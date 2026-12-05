@@ -62,17 +62,10 @@ Record each decision in `$OUT/decisions.json`, keyed by area id:
 - **Changes requested**: revise the area as the comment says, write the cards again, and review only the revised cards once more. A second request for changes on the same area leaves it out, recorded as `changes_requested`.
 - **Not reviewed**, or the review cancelled: no change for that area.
 
-**The independent review.** When the person has answered the cards and approved at least one area of kind `pull_request`, ask one more question, `ask_user_question` on its own in a turn, with `header` "Review" and the question "Would you like a different model to review the pull requests before they're marked ready?". Two options:
-
-- `label` "Yes, review first", `description` "GPT-6.2 Astra reviews each draft and fixes are made before it's marked ready."
-- `label` "No, I have my own review process", `description` "Open them ready; your existing reviewers, including any AI review agents, take it from there."
-
-Record the answer at the top of `decisions.json` as `"independent_review": true` or `false`. An answer in the person's own words decides it the same way; when it is unclear, take `true`. With no approved `pull_request` area, do not ask, and leave it out.
-
 **Report only.** When the person asked for the report and no changes, skip the review: record every area `pending`, end with `show_artifact` on `$OUT/REPORT.md`, and say the cards are there for whenever they want fixes.
 
 **Delegated.** `review_artifacts` declines when no one can answer. Write `decisions.json` with every area `pending`, run `ar-fix`'s summary step, and end. Nothing is fixed without a person's answer to the review.
 
 ## Done when
 
-`areas.json` and the cards pass `cards.mjs`, and `decisions.json` holds a decision for every area and, when a `pull_request` area is approved, the person's answer on the independent review. Next is `ar-fix` for the approved areas; with none approved, its summary step only.
+`areas.json` and the cards pass `cards.mjs`, and `decisions.json` holds a decision for every area. Whether a different model reviews each pull request is asked later, in `ar-fix`, once its CI is green. Next is `ar-fix` for the approved areas; with none approved, its summary step only.
