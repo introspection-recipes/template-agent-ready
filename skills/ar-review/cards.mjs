@@ -90,7 +90,7 @@ export function renderCard(area, findings) {
   const more = places.length > PLACES_SHOWN ? `, and ${places.length - PLACES_SHOWN} more` : "";
   const unverified = own.filter((f) => f.verdict === "unverified").length;
   const onApprove = {
-    pull_request: `I open one pull request on \`agent-ready/${area.id.toLowerCase()}\`, ready for your review, once an independent check of the change passes. Nothing is merged.`,
+    pull_request: `I open one pull request on \`agent-ready/${area.id.toLowerCase()}\`, a draft until its CI passes and, if you ask for one, a review by a different model; then it is ready for your review. Nothing is merged.`,
     human_task: "I write the steps for a person to take, in the report. Nothing in the repository changes.",
     wait: "I record what this waits for and when to look again. Nothing changes now.",
   }[area.kind];

@@ -36,7 +36,8 @@ function start() {
 test("only the Recipe's own agent in a root session is the lead", () => {
   assert.equal(isLead({ agent: { name: "agent" }, session: { role: "root" } }), true);
   assert.equal(isLead({ agent: { name: "ar-reader" }, session: { role: "subagent" } }), false);
-  assert.equal(isLead({ agent: { name: "ar-verifier" }, session: { role: "subagent" } }), false);
+  // The Recipes library's built-in reviewer, started with the agent tool's review action.
+  assert.equal(isLead({ agent: { name: "reviewer" }, session: { role: "subagent" } }), false);
   assert.equal(isLead({ agent: { name: "agent" }, session: { role: "subagent" } }), false);
   assert.equal(isLead(undefined), false);
 });

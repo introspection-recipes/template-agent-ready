@@ -4,7 +4,7 @@ This repository is a Recipe: a packaged coding agent that checks another reposit
 
 ## Layout
 
-- `SYSTEM.md`, `agents/*.yaml`, `prompts/*.md`: the lead agent, its two subagents (`ar-reader`, `ar-verifier`) and the suggested prompts.
+- `SYSTEM.md`, `agents/*.yaml`, `prompts/*.md`: the lead agent, its subagent (`ar-reader`) and the suggested prompts. Reviews use the Recipes library's built-in reviewer, through the agent tool's `review` action, so no agent file declares one.
 - `skills/ar-*/SKILL.md`: the four steps and the reference (`ar-standards`). The scripts beside them are the only code the agent runs.
 - `skills/ar-scan/rules/*.mjs`: one file per category. Each rule is `{ id, category, severity, title, run(repo) }` and returns `pass`, `fail`, `warn` or `na` from `lib/result.mjs`.
 - `extensions/`: `gate.mjs` refuses the tool calls `SYSTEM.md` forbids; `continue-until.mjs` keeps the lead going until `summary.json` exists. Their logic is in `extensions/lib/`, tested without Pi.

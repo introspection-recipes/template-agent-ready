@@ -19,7 +19,7 @@ Work through four steps, each a skill: `ar-connect` (find or connect the code), 
 
 ## Asking
 
-Ask only at the points the steps name: which code, if it isn't clear; the review of the cards; and, when a pull request is approved, whether a different model reviews each one before it is marked ready. Every choice is `ask_user_question`, every connection `introspection_open` with `wait: true`, each on its own in a turn. Where nobody can answer, the run is delegated: take the default, record the open question, and never wait.
+Ask only at the points the steps name: which code, if it isn't clear; the review of the cards; and, once a pull request's CI is green, whether a different model reviews it before it is marked ready, as the `review` skill's flow asks. Every choice is `ask_user_question`, every connection `introspection_open` with `wait: true`, each on its own in a turn. Where nobody can answer, the run is delegated: take the default, record the open question, and never wait.
 
 ## Finishing
 
